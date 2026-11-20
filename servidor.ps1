@@ -62,6 +62,7 @@ $ARQUIVOS = @{
   '/'                    = 'index.html', 'text/html; charset=utf-8'
   '/index.html'          = 'index.html', 'text/html; charset=utf-8'
   '/jogo.js'             = 'jogo.js', 'text/javascript; charset=utf-8'
+  '/espaco.js'           = 'espaco.js', 'text/javascript; charset=utf-8'
   '/arena.js'            = 'arena.js', 'text/javascript; charset=utf-8'
   '/ponte.js'            = 'ponte.js', 'text/javascript; charset=utf-8'
   '/gravacao.js'         = 'gravacao.js', 'text/javascript; charset=utf-8'
@@ -106,7 +107,7 @@ $NOME_DO_COOKIE = 'espelho_pagina'
 # O que quem chega sem a credencial ve (um navegador que o servidor nao abriu).
 $PAGINA_RECUSADA = $utf8.GetBytes('<!doctype html><meta charset="utf-8"><title>Jogo</title><body style="font:16px system-ui,sans-serif;margin:40px;max-width:560px"><h3>Esta p&aacute;gina s&oacute; abre no navegador que o servidor do jogo abriu.</h3><p>Feche a janela do servidor e ligue de novo (iniciar-mcp.bat): ele abre a p&aacute;gina do jogo sozinho.</p></body>')
 # Os arquivos do projeto, pelo nome: pedir um deles fora do endereco da pagina tambem e um alerta.
-$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
+$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'espaco.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
 $LIMITE_CONEXOES = 500    # quantas iAs diferentes o servidor guarda de memoria
 $HOSTS = "localhost:$Porta", "127.0.0.1:$Porta"      # os unicos nomes pelos quais o servidor atende
 $LIMITE_CORPO = 8MB       # maior pedido aceito (um frame em PNG tem menos de 1 MB)
@@ -268,7 +269,7 @@ function Notas($req) {
     $frase = [string]$modelo.Value
     foreach ($p in $n.PSObject.Properties) {  # os dados vem do jogo (nomes de guerra, pontos): sem controle, sem chaves, curtos
       $valor = ([string]$p.Value) -replace '[\x00-\x1f\x7f{}]', ''
-      if ($valor.Length -gt 110) { $valor = $valor.Substring(0, 110) }
+      if ($valor.Length -gt 240) { $valor = $valor.Substring(0, 240) }   # (240: cabe o motivo de um erro do desafio 10; os nomes de guerra ja chegam cortados)
       $frase = $frase.Replace('{' + $p.Name + '}', $valor)
     }
     $frases += $frase
@@ -293,6 +294,9 @@ function Concluir($a, [byte[]]$corpo, $req) {
     $script:avisouVitoria = $false
     if ($espera) { $texto = $config.respostaEspera }
     else { $texto = $config.desafios.PSObject.Properties[$a.argumentos[0]].Value.respostaComecar }
+    # (um desafio em que cada missao tem o seu texto de inicio -- o 10, em que a missao e a etapa -- traz os textos em respostaPorMissao)
+    $porMissao = $config.desafios.PSObject.Properties[[string]$a.argumentos[0]].Value.respostaPorMissao
+    if (-not $espera -and $porMissao -and @($a.argumentos).Count -ge 5 -and $porMissao.PSObject.Properties[[string]$a.argumentos[3]]) { $texto = [string]$porMissao.PSObject.Properties[[string]$a.argumentos[3]].Value }
     if (@($a.argumentos).Count -ge 5) { $texto = ([string]$texto).Replace('{missao}', [string]$a.argumentos[3]).Replace('{nivel}', [string]$a.argumentos[4]) }   # (o desafio com missoes: qual comecou, e em que nivel)
     $tabela = $config.desafios.PSObject.Properties[[string]$a.argumentos[0]].Value.niveisQuebra   # (o quebra-cabeça: o tamanho do quadro, as peças e os números do nível)
     if ($tabela -and @($a.argumentos).Count -ge 5) { $e = $tabela.PSObject.Properties[[string]$a.argumentos[4]].Value; $texto = ([string]$texto).Replace('{quadro}', [string]$e.quadro).Replace('{pecas}', [string]$e.pecas).Replace('{linhas}', [string]$e.linhas) }

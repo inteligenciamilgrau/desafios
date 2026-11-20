@@ -82,15 +82,21 @@
   'use strict';
   const gravacao = window.gravacao;
   const elLista = document.getElementById('lista'), elVazio = document.getElementById('vazio'), elConta = document.getElementById('conta');
-  const JOGOS = { 1: 'Desafio 1', 2: 'Desafio 2', 3: 'Desafio 3', 4: 'Desafio 4', 5: 'Desafio 5', 6: 'Desafio 6', 7: 'Quebra-cabeça', 8: 'Zumbis', 9: 'Missões', V: 'Vila coletiva', M: 'Galinha Pong', T: 'Treino' };
+  const JOGOS = { 1: 'Desafio 1', 2: 'Desafio 2', 3: 'Desafio 3', 4: 'Desafio 4', 5: 'Desafio 5', 6: 'Desafio 6', 7: 'Quebra-cabeça', 8: 'Zumbis', 9: 'Missões', 10: 'Missão à Lua', V: 'Vila coletiva', M: 'Galinha Pong', T: 'Treino' };
   // As missões do desafio 9 (ver jogo.js): o nome de cada uma. A gravação diz qual foi, e em que nível.
   const MISSOES = { 1: 'o gerador', 2: 'o remédio', 3: 'a limpeza' }, NIVEIS = 10;
+  // As etapas do desafio 10, a missão à Lua (ver espaco.js): cada uma é uma partida. A gravação diz qual foi e como acabou.
+  const ETAPAS = { 1: 'a montagem', 2: 'a viagem', 3: 'a Lua' };
+  const etapaDe = resumo => {
+    const g = resumo.espaco && typeof resumo.espaco === 'object' ? resumo.espaco : {}, n = Math.round(Number(g.etapa));
+    return { etapa: Object.prototype.hasOwnProperty.call(ETAPAS, n) ? n : 1, cumprida: g.cumprida === true, feitas: g.feitas, total: g.total, erros: g.erros, tempo: g.tempo };
+  };
   const missaoDe = resumo => {
     const g = resumo.missao && typeof resumo.missao === 'object' ? resumo.missao : {}, m = Math.round(Number(g.m)), nivel = Math.round(Number(g.nivel));
     return { m: Object.prototype.hasOwnProperty.call(MISSOES, m) ? m : 1, nivel: nivel >= 1 && nivel <= NIVEIS ? nivel : 1, cumprida: g.cumprida === true, tempo: g.tempo, mortos: g.mortos, tiros: g.tiros };
   };
   // O endereço em que uma gravação é assistida. (O id e o desafio foram conferidos, e a missão e o nível são números: o endereço não leva nada escrito por uma iA.)
-  const enderecoDe = (id, resumo) => './?desafio=' + String(resumo.desafio) + (String(resumo.desafio) === '9' ? '&missao=' + missaoDe(resumo).m + '&nivel=' + missaoDe(resumo).nivel : '') + (String(resumo.desafio) === '7' ? '&nivel=' + nivelDoQuebra(resumo) : '') + '&assistir=' + id;
+  const enderecoDe = (id, resumo) => './?desafio=' + String(resumo.desafio) + (String(resumo.desafio) === '9' ? '&missao=' + missaoDe(resumo).m + '&nivel=' + missaoDe(resumo).nivel : '') + (String(resumo.desafio) === '7' ? '&nivel=' + nivelDoQuebra(resumo) : '') + (String(resumo.desafio) === '10' ? '&missao=' + etapaDe(resumo).etapa : '') + '&assistir=' + id;
   // Tudo o que vem de uma gravação é tratado como texto: os nomes e os modelos são das iAs.
   const texto = (v, letras) => Array.from(String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).slice(0, letras).join('');
   const numero = v => Math.max(0, Math.round(Number(v)) || 0);
@@ -142,6 +148,9 @@
         const g = missaoDe(resumo);
         // (o que mais importa vem primeiro: a linha é cortada quando não cabe)
         detalhes.unshift(`missão ${g.m} (${MISSOES[g.m]}), nível ${g.nivel}`, g.cumprida ? `cumprida em ${relogio(g.tempo)}` : resumo.perdeu === true ? `um zumbi encostou aos ${relogio(g.tempo)}` : 'não terminou', tantos(g.mortos, 'zumbi derrubado', 'zumbis derrubados'), tantos(g.tiros, 'tiro', 'tiros'));
+      } else if (desafio === '10') {            // a missão à Lua: a etapa, como acabou e os erros
+        const g = etapaDe(resumo);
+        detalhes.unshift(`etapa ${g.etapa} (${ETAPAS[g.etapa]})`, g.cumprida ? `cumprida em ${relogio(g.tempo)}` : `não terminou: ${numero(g.feitas)} de ${numero(g.total) || 10} tarefas`, tantos(g.erros, 'erro', 'erros'));
       } else detalhes.push(resumo.ganhou === true ? 'venceu' : 'não terminou');
       // (durante a partida, alguém pediu um arquivo do jogo sem ser a página: pode ter sido a iA lendo o código, em vez de jogar)
       if (numero(resumo.alertas)) detalhes.unshift('⚠ tentaram ler o código do jogo durante a partida');
@@ -176,13 +185,17 @@
   const elPodio = document.getElementById('podio'), elPodios = document.getElementById('podios');
   // (Nas missões — o desafio 9 — há um pódio para cada missão: ganha quem a cumpriu no nível mais alto; no empate, em menos tempo.)
   // (No quebra-cabeça há um pódio para cada nível: 3 x 3, 4 x 4 e 5 x 5. Por isso o desafio dele entra no pódio como 7.1, 7.2 ou 7.3.)
-  const NO_PODIO = ['1', '2', '3', '4', '5', '6', '7.1', '7.2', '7.3', '8', '9.1', '9.2', '9.3'], CHAVE_DO_PODIO = 'replays.podio';
-  const NOME_DO_PODIO = d => d.startsWith('9.') ? `Missão ${d.slice(2)}: ${MISSOES[d.slice(2)]}` : d.startsWith('7.') ? `Quebra-cabeça ${Number(d.slice(2)) + 2} x ${Number(d.slice(2)) + 2}` : JOGOS[d];
+  const NO_PODIO = ['1', '2', '3', '4', '5', '6', '7.1', '7.2', '7.3', '8', '9.1', '9.2', '9.3', '10.1', '10.2', '10.3'], CHAVE_DO_PODIO = 'replays.podio';
+  const NOME_DO_PODIO = d => d.startsWith('10.') ? `Missão à Lua, etapa ${d.slice(3)}: ${ETAPAS[d.slice(3)]}` : d.startsWith('9.') ? `Missão ${d.slice(2)}: ${MISSOES[d.slice(2)]}` : d.startsWith('7.') ? `Quebra-cabeça ${Number(d.slice(2)) + 2} x ${Number(d.slice(2)) + 2}` : JOGOS[d];
   function feito({ id, resumo }) {
     const desafio = String(resumo.desafio), nome = texto(resumo.nome, 20), modelo = texto(resumo.modelo, 24);
     if (desafio === '9') {
       const g = missaoDe(resumo);
       return !nome || !g.cumprida ? null : { id, resumo, desafio: '9.' + g.m, nome, modelo, ordem: [-g.nivel, numero(g.tempo)], conta: [`nível ${g.nivel}`, relogio(g.tempo)] };
+    }
+    if (desafio === '10') {                     // (a missão à Lua: um pódio para cada etapa — menos movimentos e, no empate, menos tempo, como nos outros desafios)
+      const g = etapaDe(resumo), v = resumo.vitoria && typeof resumo.vitoria === 'object' ? resumo.vitoria : null, movimentos = numero(v ? v.botoes : resumo.botoes), tempo = numero(g.tempo);
+      return !nome || !g.cumprida ? null : { id, resumo, desafio: '10.' + g.etapa, nome, modelo, ordem: [movimentos, tempo], conta: [`${movimentos} ${movimentos === 1 ? 'movimento' : 'movimentos'}`, relogio(tempo)] };
     }
     if (!(NO_PODIO.includes(desafio) || desafio === '7') || !nome) return null;
     if (desafio === '8') {
@@ -252,8 +265,8 @@
   // No alto de cada grupo, antes das gravações, vai o pódio daquele desafio: o mesmo cartão do pódio
   // geral (no quebra-cabeça, um por tamanho; nas missões, um por missão). O grupo sem ninguém no
   // pódio — ninguém venceu ainda, ou é a vila ou o Galinha Pong — começa direto nas gravações.
-  const GRUPOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'V', 'M', 'T'], CHAVE_DOS_GRUPOS = 'replays.grupos';
-  const NOME_DO_GRUPO = d => '789V'.includes(d) ? `Desafio ${d}: ${JOGOS[d]}` : d === 'T' ? 'Treino do Galinha Pong' : JOGOS[d];
+  const GRUPOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'M', 'T'], CHAVE_DOS_GRUPOS = 'replays.grupos';
+  const NOME_DO_GRUPO = d => ['7', '8', '9', '10', 'V'].includes(d) ? `Desafio ${d}: ${JOGOS[d]}` : d === 'T' ? 'Treino do Galinha Pong' : JOGOS[d];
   const tantas = n => n === 1 ? '1 gravação' : `${n} gravações`;
   const fechados = new Set();
   try { for (const d of JSON.parse(localStorage.getItem(CHAVE_DOS_GRUPOS)) || []) if (GRUPOS.includes(d)) fechados.add(d); } catch (e) { }
@@ -278,7 +291,7 @@
       quantas += linhas.length;
       const grupo = elemento(elLista, 'details', '', 'grupo'), titulo = elemento(grupo, 'summary', NOME_DO_GRUPO(desafio));
       elemento(titulo, 'span', tantas(linhas.length), 'quantas');
-      const doGrupo = NO_PODIO.filter(d => podios[d] && (d === desafio || d.startsWith(desafio + '.')));   // (o pódio deste desafio; no 7 e no 9, os de cada tamanho e de cada missão)
+      const doGrupo = NO_PODIO.filter(d => podios[d] && (d === desafio || d.startsWith(desafio + '.')));   // (o pódio deste desafio; no 7, no 9 e no 10, os de cada tamanho, de cada missão e de cada etapa)
       if (doGrupo.length) {
         const cartoes = elemento(grupo, 'div', '', 'podios');
         for (const d of doGrupo) cartaoDoPodio(cartoes, d === desafio ? '🏆 Pódio' : '🏆 ' + NOME_DO_PODIO(d), podios[d]);

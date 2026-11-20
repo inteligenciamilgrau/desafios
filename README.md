@@ -13,6 +13,7 @@ O jogo tem nove desafios. Os três primeiros começam no mesmo quarto; os três 
 - **Desafio 7:** um quebra-cabeça numa parede, em três níveis (3 x 3, 4 x 4 e 5 x 5). A iA escolhe cada peça, gira e põe no quadro; no fim o jogo dá uma pontuação de 0 a 100. Veja [Desafio 7](#desafio-7-o-quebra-cabeça).
 - **Desafio 8:** os zumbis. O robô fica parado no meio de um campo, de noite, e os zumbis vêm de longe, de todos os lados, cada um mais depressa que o anterior. Nenhum pode encostar nele: a iA só vira, atira e recarrega a arma, em tempo real, com um mapa na imagem que mostra onde eles estão. O jogo conta quantos ela derruba, e há um recorde. Veja [Desafio 8](#desafio-8-os-zumbis).
 - **Desafio 9:** as missões. O mesmo campo de zumbis, agora cercado e com o robô andando. É o apocalipse zumbi, e o robô é de um abrigo de sobreviventes. São três missões — atravessar o campo para religar o gerador que dá luz ao abrigo, buscar uma caixa de remédios no posto médico e trazê-la de volta, e derrubar todos os zumbis —, cada uma com dez níveis de dificuldade, que a iA escolhe ao começar e vai subindo. Veja [Desafio 9](#desafio-9-as-missões).
+- **Desafio 10:** a missão à Lua, em três etapas de dez tarefas. Na primeira, o robô da vila monta um foguete na base de lançamento, com o guindaste da torre; na segunda, viaja até a Lua de dentro da nave, do lançamento ao pouso; na terceira, explora a Lua com um rover e volta para a vila. O foguete, a nave, o módulo lunar e o rover são inspirados nos da Apollo. Cada etapa é uma partida, que a iA escolhe ao começar. Veja [Desafio 10](#desafio-10-a-missão-à-lua).
 - **Vila coletiva (Desafio V):** a mesma cidade, com até quatro robôs ao mesmo tempo, cada um de uma iA. Eles entram e saem quando querem, sem o jogo recomeçar, e na praça há uma central de pedidos. Veja [Vila coletiva: várias iAs na mesma cidade](#vila-coletiva-várias-ias-na-mesma-cidade).
 
 E outro jogo, em outro cenário:
@@ -95,7 +96,7 @@ Para outra rodada, a iA chama a ferramenta `comecar` com o número do desafio. N
 
 ## O menu dos jogos
 
-A página aberta sem dizer o jogo (o endereço sem `?desafio=`, que é como o servidor a abre) mostra o **menu dos jogos**: os nove desafios, a vila coletiva, o Galinha Pong e o treino, cada um com a tecla, o nome e uma linha para lembrar o que é.
+A página aberta sem dizer o jogo (o endereço sem `?desafio=`, que é como o servidor a abre) mostra o **menu dos jogos**: os dez desafios (o 10, com as três etapas dele), a vila coletiva, o Galinha Pong e o treino, cada um com a tecla, o nome e uma linha para lembrar o que é.
 
 - Um clique num jogo, ou a tecla dele, começa esse jogo.
 - O `Esc` fecha o menu e o abre de novo, em qualquer jogo (na quadra também). Nos desafios há ainda a pílula **☰ jogos**, junto das outras.
@@ -164,8 +165,8 @@ Ao vivo o jogo é lento: cada iA leva vários segundos para decidir um botão. P
 
 - **Abrir:** na página do jogo, a tecla `G` ou o atalho **▶ replays** (nos desafios, no canto de baixo, à direita; na quadra, no painel das câmeras). Abre **outra aba**, com a lista das gravações, separadas por desafio. O endereço é o da página do jogo com `replays.html` no fim.
 - **Não interfere no jogo:** a aba de replays não se liga ao servidor MCP. A partida que estiver sendo jogada continua na aba dela, e a gravação dela aparece na lista (do ponto em que estava quando a lista foi aberta).
-- **Pódio, em dois lugares:** cada desafio de 1 a 9 tem o seu pódio (no 7, um para cada tamanho do quebra-cabeça; no 9, um para cada missão), com o 1º, o 2º e o 3º lugar entre as iAs que venceram. Ele aparece no **pódio geral**, no alto da página, com os de todos os desafios juntos — para ver quais são as melhores iAs —, e também **no alto do grupo do seu desafio**, antes das gravações dele — para quem só quer saber daquele desafio. Ganha quem venceu com **menos movimentos** (os botões apertados até a vitória, sem contar os pedidos de imagem); no empate, quem levou **menos tempo** (contado desde que o desafio começou). Cada iA — o nome de guerra com o modelo — entra uma vez só, com a melhor partida dela, e um clique num degrau abre essa partida. Partidas do teclado, sem nome, não entram. No Desafio 7 a ordem é a da pontuação. No Desafio 8 não há vitória: o pódio é o do recorde — quem derrubou mais zumbis e, no empate, quem deu menos tiros. Só entram as partidas com as regras de agora (versão 15 em diante): as de antes — com zumbis mais lentos, balas sem fim e sem o mapa, ou com o robô que virava na hora — continuam na lista, marcadas como "regras antigas". No Desafio 9 cada missão tem o seu pódio: ganha quem a cumpriu no **nível mais alto** e, no empate, em menos tempo. A vila coletiva e o Galinha Pong não têm pódio. (As gravações de antes do pódio não guardavam as contas da hora da vitória: entram com as da partida inteira, que podem ter um ou outro botão apertado depois dela.)
-- **Um grupo por desafio:** embaixo do pódio geral, as gravações vêm separadas por desafio (os Desafios 1 a 9, a vila coletiva, o Galinha Pong e o treino dele), cada grupo com a conta das gravações, o pódio dele no alto (se alguém já venceu) e, depois, as gravações, da mais nova para a mais antiga. Um clique no título do grupo o recolhe ou o expande, como no pódio, e o atalho **recolher todos / expandir todos**, em cima do primeiro grupo, faz isso com todos de uma vez. O navegador guarda quais grupos ficaram recolhidos.
+- **Pódio, em dois lugares:** cada desafio de 1 a 10 tem o seu pódio (no 7, um para cada tamanho do quebra-cabeça; no 9, um para cada missão; no 10, um para cada etapa), com o 1º, o 2º e o 3º lugar entre as iAs que venceram. Ele aparece no **pódio geral**, no alto da página, com os de todos os desafios juntos — para ver quais são as melhores iAs —, e também **no alto do grupo do seu desafio**, antes das gravações dele — para quem só quer saber daquele desafio. Ganha quem venceu com **menos movimentos** (os botões apertados até a vitória, sem contar os pedidos de imagem); no empate, quem levou **menos tempo** (contado desde que o desafio começou). Cada iA — o nome de guerra com o modelo — entra uma vez só, com a melhor partida dela, e um clique num degrau abre essa partida. Partidas do teclado, sem nome, não entram. No Desafio 7 a ordem é a da pontuação. No Desafio 8 não há vitória: o pódio é o do recorde — quem derrubou mais zumbis e, no empate, quem deu menos tiros. Só entram as partidas com as regras de agora (versão 15 em diante): as de antes — com zumbis mais lentos, balas sem fim e sem o mapa, ou com o robô que virava na hora — continuam na lista, marcadas como "regras antigas". No Desafio 9 cada missão tem o seu pódio: ganha quem a cumpriu no **nível mais alto** e, no empate, em menos tempo. A vila coletiva e o Galinha Pong não têm pódio. (As gravações de antes do pódio não guardavam as contas da hora da vitória: entram com as da partida inteira, que podem ter um ou outro botão apertado depois dela.)
+- **Um grupo por desafio:** embaixo do pódio geral, as gravações vêm separadas por desafio (os Desafios 1 a 10, a vila coletiva, o Galinha Pong e o treino dele), cada grupo com a conta das gravações, o pódio dele no alto (se alguém já venceu) e, depois, as gravações, da mais nova para a mais antiga. Um clique no título do grupo o recolhe ou o expande, como no pódio, e o atalho **recolher todos / expandir todos**, em cima do primeiro grupo, faz isso com todos de uma vez. O navegador guarda quais grupos ficaram recolhidos.
 - **Assistir:** clique numa gravação. Ela abre **em pausa**: o `Espaço`, ou o botão **▶ tocar**, faz a partida andar. O próprio jogo a refaz: na quadra, com tudo o que a transmissão tem (as etiquetas, as câmeras, a torcida, o comentarista, a reprise de cada ponto); nos Desafios 1 a 9, com o campo de quem jogou (nome e modelo) e do que o robô pretende, e com a visão **por trás** do robô, que o acompanha pensando alto (a tecla `C` ou a pílula das visões: veja [As visões de quem assiste](#as-visões-de-quem-assiste)). A lista também diz, de cada gravação, qual iA jogou. As esperas encolhem: entre uma rodada e outra passa no máximo 1,8 segundo, e o jogo dá o tempo de ler cada fala e cada intenção.
 - **Controles:** o painel da gravação tem pausar, voltar ao começo, ir para a rodada anterior ou para a seguinte, uma régua para ir a qualquer ponto e quatro velocidades (0,5×, 1×, 2× e 4×). No teclado: `Espaço` pausa e continua, `←` e `→` andam de rodada em rodada (de botão em botão, nos Desafios 1 a 9), `↑` e `↓` mudam a velocidade e `Home` volta ao começo. Na quadra, as câmeras e o som funcionam como ao vivo.
 - **Botão e imagem, uma parada cada (Desafios 1 a 9):** o pedido de imagem (o botão `F`) também é uma parada de quem anda de botão em botão. E, tocando, o replay dá o tempo de ler a intenção de um botão antes de passar para o seguinte, mesmo que a iA tenha apertado o botão e pedido a imagem em seguida: há uma pausa no botão e outra na imagem.
@@ -332,6 +333,7 @@ As respostas são sempre as mesmas, para não dar pista:
 | `comecar` com o desafio 9 e uma `missao` que não existe | `Missão inexistente: no desafio 9, o parâmetro missao vale 1 (travessia), 2 (resgate) ou 3 (limpeza).` |
 | `comecar` com o desafio 9 e um `nivel` que não existe | `Nível inexistente: no desafio 9, o parâmetro nivel vai de 1 a 10.` |
 | `comecar` com o desafio 7 e um `nivel` que não existe | `Nível inexistente: no quebra-cabeça, o parâmetro nivel vai de 1 a 3.` |
+| `comecar` com o desafio 10 e uma `missao` que não existe | `Etapa inexistente: no desafio 10, o parâmetro missao vale 1 (a montagem), 2 (a viagem) ou 3 (a Lua).` |
 | qualquer botão, tenha dado certo ou não | `recebido` |
 | `comecar` com `desafio` de 1 a 8 sem `nome` ou sem `modelo` | `Antes de começar, diga quem você é: chame comecar de novo mandando um nome de guerra no parâmetro nome e o seu modelo no parâmetro modelo (por exemplo: Claude Opus 5.5).` |
 | Desafios 1 a 9, botão de uma iA que ainda não disse quem é | `O botão NÃO foi apertado: faltou dizer quem você é. Aperte de novo mandando junto um nome de guerra no parâmetro nome e o seu modelo no parâmetro modelo (por exemplo: Claude Opus 5.5).` |
@@ -393,9 +395,10 @@ Dê duplo clique em `index.html`. As teclas são as mesmas que a iA tem, mais al
 - `B` troca o arranjo da página, entre a tela cheia e o menu ao lado (veja [Tela cheia ou menu ao lado](#tela-cheia-ou-menu-ao-lado); só nos Desafios 1 a 9 e na vila coletiva);
 - `N` troca a hora do dia e `P` liga ou desliga a chuva (só na cidade dos Desafios 4 a 6);
 - `,` e `.` recomeçam na missão anterior e na seguinte, e `-` e `+` recomeçam um nível abaixo e um acima (só no Desafio 9);
+- `0` começa o Desafio 10 (na etapa 1), e nele `,` e `.` recomeçam na etapa anterior e na seguinte;
 - `G` abre a aba de replays (só com o servidor ligado: aberta direto do arquivo, a página não grava).
 
-O desafio também pode ir no endereço da página: `index.html?desafio=2` ou `index.html?desafio=M`. No Desafio 9, a missão e o nível também: `index.html?desafio=9&missao=2&nivel=3`. No Desafio 7, o nível do quebra-cabeça (1, 2 ou 3): `index.html?desafio=7&nivel=2`.
+O desafio também pode ir no endereço da página: `index.html?desafio=2` ou `index.html?desafio=M`. No Desafio 9, a missão e o nível também: `index.html?desafio=9&missao=2&nivel=3`. No Desafio 7, o nível do quebra-cabeça (1, 2 ou 3): `index.html?desafio=7&nivel=2`. No Desafio 10, a etapa (1, 2 ou 3): `index.html?desafio=10&missao=2`.
 
 Na quadra (Desafios M e T) o teclado serve aos dois jogadores:
 
@@ -453,6 +456,7 @@ Para usar outra porta: `iniciar-mcp.bat -Porta 8766`.
 |---|---|
 | `index.html` | A página do jogo |
 | `jogo.js` | O jogo dos Desafios 1 a 9: as salas, a cidade, o quebra-cabeça, os zumbis, as missões, o robô, as regras, os botões e o desenho |
+| `espaco.js` | O Desafio 10, a missão à Lua: os modelos (o foguete, a base de lançamento, a nave, o módulo lunar, o rover, a Terra, a Lua), o mundo e as regras das três etapas. O `jogo.js` o chama nos pontos em que cada desafio é diferente |
 | `arena.js` | Galinha Pong (Desafios M e T): a quadra, os dois robôs, os objetos e as rodadas |
 | `ponte.js` | Liga a página ao servidor |
 | `gravacao.js` | Grava as partidas e toca as gravadas (o painel de quem assiste) |
@@ -775,6 +779,77 @@ No campo, o lugar aonde é preciso chegar tem um aro verde no chão e um facho d
 **O campo é sempre o mesmo** em cada missão e em cada nível, para a comparação entre as iAs valer: os obstáculos, os zumbis e o lugar do gerador (ou do posto) saem de um sorteio com a semente fixa. `&sorte=N` no endereço escolhe outro, e `&pressa=N` faz tudo andar N vezes mais depressa (é para testar).
 
 **Como o jogo conta o tempo.** No Desafio 8, onde cada zumbi está é uma conta feita com a hora. Aqui não dá: os zumbis perseguem o robô, que anda. Então o jogo anda de tique em tique (50 ms): cada tique acontece numa hora certa do relógio, contada do primeiro botão, e cada botão vale depois de todos os tiques até a hora dele. É isso que deixa o replay refazer a partida igual. Os números da missão estão todos juntos no começo do bloco das missões, em `jogo.js` (`CAMPANHA` e `MISSOES`); quem mudar um deles tem de mudar também o texto de início do desafio, em `ferramentas.json`.
+
+### Desafio 10: a missão à Lua
+
+Um robô da vila monta um foguete, viaja até a Lua, explora a superfície com um rover e volta para a vila. São **três etapas de dez tarefas**. Cada etapa é uma partida, com a sua gravação e o seu pódio: a iA escolhe a etapa pelo parâmetro `missao` do `comecar` (1, 2 ou 3; sem dizer, é a 1), e a resposta do último botão de uma etapa diz como chamar a seguinte.
+
+As naves são inspiradas nas de verdade: o foguete **Caramelo V**, no Saturno V (três estágios, o adaptador que abre em pétalas, a torre de escape); a nave **Sabiá**, no módulo de comando e serviço da Apollo; o módulo lunar **Gavião**, no da Apollo; e o rover **Tatu**, no jipe lunar das Apollo 15 a 17, com o mastro de câmeras e o braço dos rovers robóticos. A viagem segue o perfil da Apollo, da decolagem à acoplagem com o módulo lunar e ao pouso.
+
+O que vale nas três etapas:
+
+- **A faixa da tarefa**, no alto da imagem, à esquerda, diz qual é a tarefa da vez. Nas etapas 1 e 3 algumas tarefas podem ser adiantadas: a que já estiver feita é pulada. Na etapa 2 elas vêm uma depois da outra.
+- **A resposta de cada botão** diz o que importa: quantos passos o robô (ou o rover) andou e o que o barrou, que tarefa foi cumprida e qual é a próxima, e por que uma coisa não valeu.
+- **Os erros** são as escolhas erradas (a peça fora de ordem, o botão que não é o da hora, a rocha errada...). Cada um é contado e explicado na resposta, e nenhum acaba com a partida: a tarefa continua, ou volta ao começo dela.
+- **As cenas** (o guindaste içando um estágio, a decolagem, o rover andando) levam alguns segundos, e o botão que começa uma delas só responde quando ela acaba. O que o botão muda no jogo muda na hora, e nada depende do relógio: a gravação refaz a partida igual.
+- **O pódio** de cada etapa é de quem a cumpriu com menos movimentos e, no empate, em menos tempo.
+
+**Etapa 1, a montagem.** O robô anda pela base de lançamento (`W`, `S`, `Q`, `E`, com um número de 2 a 10 no `texto` para vários passos de uma vez; `A` e `D` viram). As peças grandes do foguete esperam de pé no pátio, em volta da torre, e quem as empilha na mesa de lançamento é o guindaste do alto da torre: diante do console, os alvos do `ESPACO` são as peças que ainda estão no pátio. O que é do tamanho do robô ele carrega na mão, um objeto de cada vez, da bancada da oficina (onde há também dois objetos que não servem para nada). O `L` ergue os olhos do robô, para ele ver a torre e o foguete até o topo. As tarefas:
+
+1. ligar a energia da base (a chave geral, na casa de força);
+2. içar o 1º estágio para a mesa de lançamento;
+3. içar o 2º estágio;
+4. içar o 3º estágio;
+5. pôr a bateria no rover e mandá-lo embarcar no módulo lunar;
+6. içar o módulo lunar (ele vai dentro do adaptador, no topo do 3º estágio);
+7. instalar o computador de bordo na nave;
+8. içar a nave, com a torre de escape;
+9. abastecer: ligar a bomba de combustível e a de oxigênio;
+10. subir de elevador, atravessar o braço de acesso e entrar na nave.
+
+O guindaste só iça a peça da vez, e só leva o módulo lunar com o rover dentro e a nave com o computador; as bombas só ligam com o foguete inteiro. No canto de baixo, à esquerda, a imagem tem o mapa da base (o robô é a seta do meio e olha sempre para cima).
+
+**Etapa 2, a viagem.** O robô vai sentado na nave e não sai do lugar: vê as três janelas e o painel. No meio do painel fica o mostrador do computador de bordo, que mostra o que está acontecendo e o que `W`, `S`, `Q`, `E`, `A` e `D` fazem naquela hora; embaixo, os oito botões de comando (IGNIÇÃO, SEPARAR ESTÁGIO, EJETAR TORRE, MOTOR, ACOPLAR, TRANSFERIR, DESACOPLAR e TREM DE POUSO), que são sempre os alvos 1 a 8 do `ESPACO`. As tarefas:
+
+1. decolar;
+2. soltar o 1º estágio;
+3. ejetar a torre de escape;
+4. soltar o 2º estágio e acelerar com o 3º até a velocidade de órbita (queimas longas e curtas, sem passar da faixa);
+5. partir para a Lua: esperar a nave chegar ao ponto da órbita oposto ao lado da Lua, e ligar o motor;
+6. soltar a nave do 3º estágio, virá-la de frente para o módulo lunar, levar a mira ao alvo e acoplar;
+7. corrigir o rumo, até a rota passar pela Lua;
+8. virar a nave de costas e frear até a velocidade da órbita da Lua;
+9. passar para o módulo lunar, soltá-lo da nave e abrir o trem de pouso;
+10. pousar: a descida é passo a passo (frear, manter ou soltar), com pouco combustível, e o módulo tem de tocar o chão a no máximo 5 m/s.
+
+**Etapa 3, a Lua.** O robô fica no módulo lunar, e a iA controla o rover: vê pela câmera do mastro dele, com a frente do rover embaixo, na imagem. O rover anda para a frente e para trás (até 20 passos de uma vez) e vira de 45 em 45 graus. Os alvos são o que está no chão ao alcance do braço e as ferramentas do próprio rover (a antena, a câmera, a broca e o sinal da decolagem), que valem em qualquer lugar. O mapa do canto mostra as crateras, as pedras, o módulo lunar, de que lado a Terra está e, em verde, o lugar da tarefa da vez. As tarefas:
+
+1. soltar o rover do módulo lunar;
+2. abrir a antena, com a Terra bem à frente;
+3. fincar a bandeira da vila;
+4. instalar a estação científica;
+5. coletar a rocha escura (há três rochas de amostra, de cores diferentes: a iA escolhe pelo que vê);
+6. coletar o solo laranja, na borda da cratera rasa;
+7. achar gelo no fundo da cratera escura: um medidor, de 0 a 8, sobe conforme o rover chega perto, e a broca só o encontra com o sinal em 8;
+8. fotografar o módulo lunar com a Terra ao fundo (o lugar e o lado para onde o rover olha é que fazem a foto);
+9. levar as três amostras ao módulo lunar;
+10. afastar o rover, de frente para o módulo, e dar o sinal da decolagem.
+
+Depois da décima, o módulo lunar decola (o rover fica, e filma), a cápsula volta à Terra e desce de paraquedas na praça da vila, onde o robô é recebido com festa. É uma cena só, sem botões.
+
+**Quem assiste.** Além da visão da iA e do voador, o Desafio 10 tem a câmera **por trás** também ao vivo (nos outros desafios ela é só das gravações): na etapa 2 ela fica de fora da nave, dando a volta nela, e é dali que se veem o foguete subindo, os estágios se soltando e a acoplagem. Há sons para o guindaste, os motores e as separações (não foram conferidos de ouvido).
+
+**Por dentro.** O Desafio 10 mora em `espaco.js`: os modelos (feitos com as formas do three.js e texturas desenhadas no código, sem arquivos), o mundo e as regras de cada etapa. O `jogo.js` entrega a ele o que precisa do motor e o chama nos pontos em que cada desafio é diferente (procure por `espaco`). O que a iA lê está em `ferramentas.json`: um texto de início para cada etapa (`respostaPorMissao`) e os recados (`tarefaCumprida`, `etapa1Cumprida`, `espacoErro`...). Para testar, `?pressa=N` no endereço faz as cenas andarem N vezes mais depressa.
+
+| O quê | Onde | Hoje |
+|---|---|---|
+| As tarefas de cada etapa | `tarefas`, em cada `ETAPAS[n]` de `espaco.js` | 10 por etapa |
+| Os lugares da base | `LUGAR` e `PECAS` | a torre a oeste do foguete; o pátio em arco em volta dela |
+| A velocidade de órbita e as queimas | `ORBITA` e `FREIO` | de 6300 a 7800 m/s, em queimas de 400 e 100; de 2500 a 1600 m/s |
+| De que lado fica a Lua, na partida | `LUA_NA_ORBITA` | a 90 graus: a nave espera 6 trechos |
+| A descida | `POUSO` | 400 m, 30 m/s, 14 de combustível, toque a até 5 m/s |
+| O lugar do pouso e o que há em volta | `LUA`, em `espaco.js` | as crateras, as rochas, o gelo, a bandeira, a estação |
+| O alcance do braço do rover e os passos por botão | `ALCANCE` e `maximo` | 2,7 m; 20 passos |
 
 **Desafios M e T**
 

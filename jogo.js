@@ -37,7 +37,7 @@
   // números desta lista: assim ?desafio=constructor (ou outro nome que todo objeto herda) não
   // passa por desafio.
   const ENDERECO = new URLSearchParams(location.search);
-  const NUMEROS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  const NUMEROS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
   const existeDesafio = n => NUMEROS.includes(String(n));
   const COLETIVO = ENDERECO.get('desafio') === 'V';   // a vila coletiva, com vários robôs (ver "o coletivo"): por dentro, é o desafio 'V'
   const DESAFIO = COLETIVO ? 'V' : existeDesafio(ENDERECO.get('desafio')) ? Number(ENDERECO.get('desafio')) : 1;
@@ -47,7 +47,7 @@
   // e 4 as salas são pequenas, para o robô não gastar o jogo atravessando salões: no 3, o
   // quarto e a cozinha têm 5 m x 5 m; no 4 (a vila), cada cômodo da casa tem 4 m x 4 m. A sala
   // do quebra-cabeça (desafio 7) é do tamanho das do 3.
-  const SALA = DESAFIO === 8 || DESAFIO === 9 ? { L: 150, P: 150, A: 40 } : DESAFIO === 3 || DESAFIO === 7 ? { L: 5, P: 5, A: 3 } : COLETIVO || DESAFIO >= 4 ? { L: 4, P: 4, A: 2.6 } : { L: 8, P: 7, A: 3 };
+  const SALA = DESAFIO === 8 || DESAFIO === 9 || DESAFIO === 10 ? { L: 150, P: 150, A: 40 } : DESAFIO === 3 || DESAFIO === 7 ? { L: 5, P: 5, A: 3 } : COLETIVO || DESAFIO >= 4 ? { L: 4, P: 4, A: 2.6 } : { L: 8, P: 7, A: 3 };
   const PEQUENA = SALA.L < 8;
   const Z_ESPELHO = -SALA.P / 2;                // a parede-espelho inteira fica nesse z (-3.5 na sala grande)
   const Z_PORTA = PEQUENA ? 1.0 : 1.7, LARGURA_PORTA = 1.4, ALTURA_PORTA = 2.1;
@@ -93,6 +93,8 @@
   //      e o jogo dá uma pontuação (ver "o quebra-cabeça").
   //   8: os zumbis: o robô, parado no meio de um campo, vira e atira; o que conta é quantos caem.
   //   9: as missões no campo dos zumbis, com o robô andando: cada missão tem dez níveis.
+  //  10: a missão à Lua, em três etapas de dez tarefas: montar o foguete na base de lançamento, viajar na nave e
+  //      explorar a Lua com o rover, até voltar para a vila (ver "o espaço" e espaco.js).
   // `mensagem` é o que o jogador humano lê na tela; o que a iA recebe está em ferramentas.json.
   const DESAFIOS = {
     1: {
@@ -220,6 +222,21 @@
       zumbis: true,                             // (o campo de noite, a arma e o mapa: o que o desafio 8 tem)
       missoes: true,
     },
+    10: {
+      // A missão à Lua, em três etapas (a etapa vem no endereço, em ?missao=): 1, a montagem do foguete na base de
+      // lançamento; 2, a viagem, de dentro da nave; 3, o rover na Lua, e a volta para a vila. Cada etapa tem dez tarefas.
+      // O mundo, as regras e o que se desenha por cima da imagem estão em espaco.js (ver "o espaço", mais abaixo): aqui
+      // ficam só os encaixes. A iA recebe a explicação dos botões de cada etapa (o texto está em ferramentas.json).
+      mensagem: 'Missão à Lua: cumpra as tarefas da etapa. (H mostra as teclas.)',
+      inicio: { z: 0, rumo: 0 },
+      bracoCaido: false,
+      espelhoDisfarcado: false,
+      salas: 1,
+      contador: false,
+      semEspelho: true,
+      passoDeLado: true,
+      espaco: true,
+    },
   };
   // A vila coletiva (V): a cidade dos desafios 4 a 6, com as três casas abertas, as três pessoas e até quatro robôs, que começam na praça.
   DESAFIOS.V = Object.assign({}, DESAFIOS[4], { coletivo: true, mensagem: 'A vila é de todos. Na praça fica a central de pedidos.', inicio: { x: 14, z: 8, rumo: 0, sala: 4 } });
@@ -228,6 +245,8 @@
   const CASAS_DO_QUEBRA = REGRAS.quebraCabeca ? 2 + (/^[1-3]$/.test(ENDERECO.get('nivel') || '') ? Number(ENDERECO.get('nivel')) : 1) : 3;
   const PECAS_DO_QUEBRA = CASAS_DO_QUEBRA * CASAS_DO_QUEBRA;   // (9, 16 ou 25)
   const FALAS = REGRAS.falas;                   // o que a pessoa diz (desafios 3 e 4)
+  // O espaço (desafio 10): o módulo de espaco.js, montado no início (ver "o espaço"); null nos outros desafios.
+  let espaco = null;
   // Variante para experimentar sem mexer no código: ...?desafio=2&disfarce
   if (ENDERECO.has('disfarce')) REGRAS.espelhoDisfarcado = true;
 
@@ -399,6 +418,19 @@
       mordida: (t, v) => { nota(220, 0.5, 0.3 * v, t, 'sawtooth', 60); nota(110, 0.95, 0.34 * v, t + 0.22, 'square', 40); },        // o fim: um zumbi encostou
       asas: (t, v) => { for (let i = 0; i < 7; i++) chiado(0.05, 0.22 * v, t + i * 0.07, 1400, 700, 1); },
       alarme: (t, v) => { for (let i = 0; i < 4; i++) { nota(880, 0.16, 0.2 * v, t + i * 0.36, 'square'); nota(660, 0.16, 0.2 * v, t + i * 0.36 + 0.18, 'square'); } },   // a sirene da caixa (desafio 9)
+      // os do espaço (desafio 10)
+      foguete: (t, v) => { chiado(4.5, 0.85 * v, t, 90, 240, 0.5); chiado(4.5, 0.4 * v, t, 700, 300, 0.6); nota(42, 4.5, 0.34 * v, t, 'sawtooth', 60); },      // o ronco de um motor de foguete (uns 4 s)
+      jato: (t, v) => { chiado(0.5, 0.4 * v, t, 2400, 900, 0.7); },                                                                                       // um jatinho de manobra
+      guindaste: (t, v) => { nota(96, 2.4, 0.12 * v, t, 'sawtooth', 132); chiado(2.4, 0.07 * v, t, 500, 700, 2); },                                       // o motor do guindaste, ou do elevador
+      encaixe: (t, v) => { nota(170, 0.2, 0.45 * v, t, 'sine', 70); chiado(0.1, 0.3 * v, t, 900, 300, 1.5); nota(980, 0.05, 0.14 * v, t + 0.16, 'square'); },   // uma peça que assenta na outra
+      estalo: (t, v) => { chiado(0.16, 0.85 * v, t, 1800, 300, 0.6); nota(130, 0.3, 0.4 * v, t, 'square', 44); },                                         // os parafusos que estouram na separação
+      bip: (t, v) => { nota(880, 0.09, 0.16 * v, t, 'square'); },                                                                                         // a contagem regressiva
+      ligar: (t, v) => { nota(60, 0.9, 0.3 * v, t, 'sawtooth', 120); nota(1400, 0.07, 0.12 * v, t + 0.85, 'square'); },                                   // a energia que chega
+      bomba: (t, v) => { nota(74, 1.8, 0.2 * v, t, 'sawtooth', 110); chiado(1.8, 0.16 * v, t, 300, 1200, 1.2); },                                         // a bomba de combustível
+      foto: (t, v) => { nota(1900, 0.03, 0.2 * v, t, 'square'); chiado(0.08, 0.3 * v, t + 0.04, 3000, 1200, 1); },                                        // o clique da câmera
+      broca: (t, v) => { nota(210, 1.2, 0.16 * v, t, 'sawtooth', 260); chiado(1.2, 0.2 * v, t, 1500, 2600, 3); },                                         // a broca no chão da Lua
+      erro: (t, v) => { nota(196, 0.16, 0.16 * v, t, 'square'); nota(147, 0.26, 0.16 * v, t + 0.17, 'square'); },                                         // o comando que não valeu
+      tarefa: (t, v) => [659, 784, 988].forEach((f, i) => nota(f, 0.22, 0.2 * v, t + i * 0.1, 'triangle')),                                             // uma tarefa cumprida
     };
     // Toca um efeito. `onde` ({ x, z }): o lugar em que ele acontece, para soar mais baixo de longe.
     function efeito(nome, onde, alcance) {
@@ -1429,6 +1461,7 @@
   }
   // A altura do chão nesse ponto: a calçada e a praça ficam um degrau acima do asfalto (e do chão das casas).
   function alturaDoChao(x, z) {
+    if (espaco) return espaco.chao(x, z);       // (desafio 10: o andar da torre a que o elevador leva, o chão da Lua)
     if (!REGRAS.vila || !areas[4] || areaEm(x, z) !== 4) return 0;
     const dx = Math.abs(x - CIDADE.x), dz = Math.abs(z - CIDADE.z), r = Math.hypot(dx, dz);
     if (r < CIDADE.praca) return CIDADE.alto;
@@ -4671,6 +4704,7 @@
   // Onde fica a lâmpada (há uma só): no meio da sala em que o robô está. Na vila, cada lugar diz
   // onde (ver areas); na rua, onde quem ilumina é o sol, a lâmpada fica na casa ou na loja mais perto.
   const luzDaqui = () => {
+    if (espaco) return espaco.luz();            // (desafio 10: quem ilumina é o sol de cada etapa)
     if (REGRAS.zumbis) return { x: estado.x, y: 3.4, z: estado.z, forca: 3.2 };   // (no campo dos zumbis: um lampião em cima do robô, que clareia quem chega perto; nas missões, ele anda com o robô)
     if (!REGRAS.vila) return { x: centro(estado.sala), y: SALA.A - 0.35, z: 0, forca: 2.1 };
     const l = areas[estado.sala].luz;
@@ -4769,6 +4803,7 @@
     // 'esquerda' e 'direita' são o passo de lado: o robô anda para o lado sem virar, e continua
     // olhando para onde olhava. Existe onde REGRAS.passoDeLado está ligado (os desafios 1 a 6 e a
     // quadra): nas gravações de antes da versão 18, nas salas dos desafios 1 a 3, não existe (ver passoDeLadoAtivo).
+    if (espaco) return espaco.mover(direcao, texto);   // (desafio 10: quem anda é o módulo do espaço — o robô na base, o rover na Lua)
     if (campanha) return andarNaCampanha(direcao, texto);   // (nas missões o passo leva tempo, e podem ser vários de uma vez: ver "as missões")
     if (zumbi || (quebra && !quebraAnda)) return resposta(`mover ${direcao}`, false, 'o robô não sai do lugar');   // (nos zumbis ele só vira e atira; no quebra-cabeça fica de frente para a parede)
     if (estado.dirigindo) return carroManual ? dirigir(direcao) : resposta(`mover ${direcao}`, false, 'o carro anda sozinho: escolha um destino');   // dentro do carro, quem anda é ele
@@ -4827,6 +4862,7 @@
 
   function virar(lado, texto) {
     if (lado !== 'esquerda' && lado !== 'direita') return resposta(`virar ${lado}`, false, 'lado inválido');
+    if (espaco) return espaco.virar(lado, texto);
     if (quebra && !quebraAnda) return resposta(`virar ${lado}`, false, 'o robô não sai do lugar');   // (no quebra-cabeça ele fica de frente para a parede: virar só fazia a iA se perder)
     if (zumbi && zumbi.fim !== null) return resposta(`virar ${lado}`, false, 'o jogo acabou');
     if (campanha && campanha.andar) { notar({ tipo: 'roboOcupado' }); return resposta(`virar ${lado}`, false, 'o robô ainda está andando'); }   // (nas missões: no meio de uma caminhada ele não vira)
@@ -4855,6 +4891,7 @@
   // mexe com a cabeça; com a mão embaixo, só com o chão e a cesta. (No desafio 4 não há o que
   // fazer com a cabeça: lá o botão L troca o item que está na mão: ver trocarItem.)
   function levantar() {
+    if (espaco) return espaco.botaoL();         // (no espaço o L é de cada etapa: olhar para cima, os faróis do rover)
     if (quebra) return girarNoQuebra();         // (no quebra-cabeça o L gira a peça; o alvo continua o mesmo, para girar de novo)
     escolhido = undefined;
     if (REGRAS.inventario) return trocarItem();
@@ -4877,6 +4914,7 @@
   // Na vila o robô carrega mais de um item: mesmo com a mão cheia os objetos ao alcance entram
   // na lista (antes do "em nada"), e só vale o que está no mesmo lugar que ele (ver "a vila").
   function candidatos() {
+    if (espaco) return espaco.candidatos();     // no espaço (desafio 10): os alvos de cada etapa
     if (zumbi) return [];                       // nos zumbis não há alvos: o ESPACO atira para onde o robô olha
     if (quebra) return alvosDoQuebra();         // no quebra-cabeça: as peças ou, com uma na mão, as casas do quadro (ver "o quebra-cabeça")
     if (estado.dirigindo) {                     // dentro do carro: os destinos (menos o lugar em que ele está) e, por último, sair dele; andando, nada
@@ -5144,6 +5182,7 @@
   function acaoDe(a) {
     const o = estado.segurando;
     if (!a) return 'soltar no chão';
+    if (a.acao) return typeof a.acao === 'function' ? a.acao() : a.acao;   // (desafio 10: cada alvo diz o que o ESPACO faria nele)
     if (a.ehPeca) return 'pegar a peça (L gira)';
     if (a.ehCasa) return a.peca ? `trocar pela peça ${a.peca.numero}` : 'pôr a peça aqui';
     if (a.ehVaga) return 'devolver a peça';
@@ -5176,14 +5215,14 @@
     } else marcas.forEach((m, i) => {
       const a = lista[i];
       m.userData.ponto = null;
-      if (n < 2 || i >= n || (a ? a === estado.naCabeca : estado.maoLevantada) || (a && (a.ehDestino || (a.ehCarro && estado.dirigindo)))) return;   // (os destinos do carro têm o número no mapa, não no mundo)   // (a cabeça do robô não aparece na imagem)
+      if (n < 2 || i >= n || (a ? a === estado.naCabeca : estado.maoLevantada) || (a && (a.ehDestino || a.semMarca || (a.ehCarro && estado.dirigindo)))) return;   // (os destinos do carro têm o número no mapa, não no mundo)   // (a cabeça do robô não aparece na imagem)
       const v = vetores(), p = a ? pontoDe(a) : new T.Vector3(estado.x + v.fx * 0.75, 0.1, estado.z + v.fz * 0.75);   // "em nada": o chão à frente, onde o item cairia (fica na beirada de baixo da imagem)
       if (a && a.malha) p.y += (a.alt || 0.2) / 2 + 0.05;   // logo acima do objeto, sem tapar o que ele tem escrito
       m.userData.ponto = p;
       m.material.color.set(a === alvo ? 0x00e5ff : 0xffffff);
       m.scale.setScalar(TAMANHO_DA_MARCA * (a === alvo ? 1.25 : 1));
     });
-    const texto = !n ? [] : quebra ? [nomeNoQuebra(alvo), acaoDe(alvo)] : REGRAS.vila ? [`alvo ${atual} de ${n}`, acaoDe(alvo)] : n > 1 ? [`${atual}/${n}`] : [];
+    const texto = !n ? [] : quebra ? [nomeNoQuebra(alvo), acaoDe(alvo)] : REGRAS.vila || espaco ? [`alvo ${atual} de ${n}`, acaoDe(alvo)] : n > 1 ? [`${atual}/${n}`] : [];
     mira.malha.visible = texto.length > 0;
     if (texto.join('\n') === mira.texto) return;
     mira.texto = texto.join('\n');
@@ -5213,7 +5252,7 @@
   function assentarMarcas() {
     const meiaAltura = Math.tan(camera.fov * Math.PI / 360), direita = meiaAltura * camera.aspect;
     // o que tapa o alto da imagem, de -1 a 1: de x1 a x2, de y para cima (do indicador, só a caixa escrita: ver mira.usado)
-    const tapado = [contador.malha, inventario.malha, mira.malha, missao.malha, mapa.malha].filter(q => q.visible).map(q => {
+    const tapado = [contador.malha, inventario.malha, mira.malha, missao.malha, mapa.malha, ...(espaco ? espaco.tapam() : [])].filter(q => q.visible).map(q => {
       const usado = q === mira.malha ? mira.usado : { l: 1, a: 1 }, x2 = q.position.x + q.scale.x / 2, topo = q.position.y + q.scale.y / 2;
       return { x1: (x2 - q.scale.x * usado.l) / direita, x2: x2 / direita, y: (topo - q.scale.y * usado.a) / meiaAltura };
     });
@@ -5279,6 +5318,7 @@
   }
 
   function pegar() {
+    if (espaco) return espaco.usar();
     if (campanha) return atirarNaCampanha();
     if (zumbi) return atirar();
     if (quebra) return usarNoQuebra();
@@ -5405,8 +5445,8 @@
     // (o quebra-cabeça, 7, também tem nível: 1 é o de 3 x 3, 2 o de 4 x 4 e 3 o de 5 x 5)
     for (const [chave, valor] of [['missao', missao], ['nivel', nivel]]) {
       const v = String(valor == null ? '' : valor);
-      if ((String(n) === '9' && /^[0-9]{1,2}$/.test(v)) || (String(n) === '7' && chave === 'nivel' && /^[1-3]$/.test(v))) p.set(chave, v);
-      else if (!(String(n) === '9' || String(n) === '7') || DESAFIO !== Number(n)) p.delete(chave);
+      if ((String(n) === '9' && /^[0-9]{1,2}$/.test(v)) || (String(n) === '7' && chave === 'nivel' && /^[1-3]$/.test(v)) || (String(n) === '10' && chave === 'missao' && /^[1-3]$/.test(v))) p.set(chave, v);   // (no 10, a missão é a etapa: 1, 2 ou 3)
+      else if (!(String(n) === '9' || String(n) === '7' || String(n) === '10') || DESAFIO !== Number(n) || (String(n) === '10' && chave === 'nivel')) p.delete(chave);
     }
     try {
       if (arena && Number.isInteger(quem) && quem > 0) sessionStorage.setItem('quadra.entrada', JSON.stringify({ quem, cmd: cmd || 0, nome: nome || '', modelo: modelo || '', papel: comentarista ? 'C' : '' }));
@@ -5440,6 +5480,7 @@
     if (zumbi) { atualizarZumbis(); porZumbis(k); desenharRadar(); desenharPente(); if (campanha) desenharOrdem(); }   // (os zumbis, onde estão nesta hora; e o mapa deles e as balas, na imagem; nas missões, também a faixa do alto)
     atualizarCarro();                           // (o carro em viagem)
     animarRobo(k);
+    if (espaco) espaco.animar(k);               // (desafio 10: o mundo da etapa, como o jogo diz que está)
     for (const gel of abrem) {                  // as duas portas da geladeira (ou do armário) giram para fora, uma para cada lado
       gel.vis += ((gel.aberta ? 1 : 0) - gel.vis) * kPorta;
       gel.folhas.forEach((eixo, i) => { eixo.rotation.y = (i ? 1 : -1) * 1.9 * gel.vis; });
@@ -5512,6 +5553,7 @@
       c.position.set(visual.x, visual.chao, visual.z);
       c.rotation.y = visual.yaw + Math.PI / 2;
     }
+    if (espaco) espaco.corpo();                 // (desafio 10: o robô sentado na nave, ou fora de cena enquanto quem anda é o rover)
   }
   function aplicarVisual() {
     porCorpo();
@@ -5522,6 +5564,7 @@
     const noCarro = !!estado.dirigindo, adiante = noCarro ? CARRO.olho : 0;
     camera.position.set(visual.x - Math.sin(visual.yaw) * adiante, ALTURA_OLHOS + (noCarro ? CARRO.banco : 0) + visual.chao, visual.z - Math.cos(visual.yaw) * adiante);
     camera.rotation.set(noCarro || quebra || zumbi ? 0 : INCLINACAO, visual.yaw, 0);   // (no quebra-cabeça ele também olha reto: de frente para a parede, as peças saem quadradas na imagem)
+    if (espaco) espaco.olhar(camera);           // (desafio 10: os olhos de quem a etapa manda — o robô olhando para cima, sentado na nave, ou a câmera do rover)
     atualizarBalao();
   }
   // As sombras são calculadas num desenho descartável, de um ponto só, em que a câmera "vê" o corpo do robô (ver desenhar).
@@ -5556,7 +5599,7 @@
       for (const c of CAMADAS_DOS_CORPOS) camera.layers.enable(c);   // (a camada 1, e as dos outros robôs do coletivo)
       camera.layers.disable(2);
       if (!pouparSombras || solMudou) calcularSombras(camera);
-      camera.layers.disable(COLETIVO ? atual.camada : 1);            // o próprio corpo fica de fora; os dos outros robôs, à vista
+      if (!(espaco && espaco.corpoAVista())) camera.layers.disable(COLETIVO ? atual.camada : 1);   // o próprio corpo fica de fora; os dos outros robôs, à vista (no desafio 10, na chegada à vila, a câmera é de fora: o robô aparece)
       camera.layers.enable(2);
       refletirEspelhos(camera);                 // os espelhos das casas, com as sombras deste desenho
       renderer.render(cena, camera);
@@ -5797,6 +5840,7 @@
     ordem.malha.position.set(0, meiaAltura * 0.975 - ao / 2, -1);
     colchetes.scale.set(LARGURA_DAS_MARCAS, LARGURA_DAS_MARCAS * 236 / 1024, 1);
     colchetes.position.set(0, 0, -1);
+    if (espaco) espaco.arrumarHUD(meiaAltura, camera.aspect);   // (desafio 10: a faixa da tarefa, o mapa e os painéis de cada etapa)
   }
   // Acerta o tamanho da imagem com o da janela. É chamada a cada quadro, e só faz alguma coisa quando
   // a janela mudou de tamanho ou a imagem mudou de formato (a visão de quem assiste, a tela dividida).
@@ -5839,6 +5883,7 @@
     if (solto() && (apertadas.size || arrasto)) return RITMO.vivo;                // quem voa está andando com a câmera, ou virando-a
     const relogioAnda = !ASSISTINDO || !!(toca && toca.tocando && !toca.acabou());   // (numa gravação em pausa, o que depende do relógio do jogo está parado)
     if (relogioAnda && ((zumbi && zumbi.comeco !== null && zumbi.fim === null) || (vila.carro && vila.carro.viagem))) return RITMO.vivo;
+    if (espaco) return relogioAnda && espaco.vivo() ? RITMO.vivo : RITMO.ambiente;   // (desafio 10: uma cena em andamento — o guindaste, o lançamento, o rover andando — pede o ritmo vivo; no resto do tempo, o de ambiente: as chamas, a bandeira, as nuvens da Terra)
     return REGRAS.vila || pessoa ? RITMO.ambiente : RITMO.parado;
   }
   for (const tipo of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel']) window.addEventListener(tipo, () => acordarDesenho(), { capture: true, passive: true });   // (quem assiste mexeu: pode ter mudado o que se vê)
@@ -5864,6 +5909,7 @@
       cadaRobo(r => { if (r !== daVez) { animarRobo(k); porCorpo(); } });
       if (!ASSISTINDO) for (const r of emJogo()) if (r.quem > 0 && agora - r.ativo > PARADO_DEMAIS) sairDoJogo(r);
     }
+    if (espaco) espaco.passo(dt, agora / 1000); // (desafio 10: as cenas andam com o relógio de quem assiste — param na pausa de uma gravação)
     animar(k, 1 - Math.exp(-suave * 5));
     if (vila.clima) vila.clima.passo(real);       // a hora do dia e a chuva da cidade
     animarPessoas(agora / 1000);                // quem mora ali respira, pisca e olha em volta (no relógio de verdade, mesmo com a gravação parada)
@@ -5883,7 +5929,7 @@
       } finally { pouparSombras = false; }
     }
     if (agora - ultimoArranjo > 250) { ultimoArranjo = agora; arrumarPaineis(); }   // (quatro vezes por segundo basta: a lista de teclas, quando está solta, sai de cima do que o jogo escreve)
-    if ((quebra || zumbi) && elPlacar && agora - ultimoPlacar > (campanha ? 250 : 500)) { ultimoPlacar = agora; elPlacar.textContent = quebra ? placarDoQuebra() : placarDoZumbi(); }   // (o relógio do quebra-cabeça, para quem assiste)
+    if ((quebra || zumbi || espaco) && elPlacar && agora - ultimoPlacar > (campanha ? 250 : 500)) { ultimoPlacar = agora; elPlacar.textContent = espaco ? espaco.placar() : quebra ? placarDoQuebra() : placarDoZumbi(); }   // (o relógio do quebra-cabeça, para quem assiste)
     requestAnimationFrame(quadro);
   }
 
@@ -5898,7 +5944,7 @@
   if (ASSISTINDO) document.body.classList.add('assistindo');   // (assistindo a uma gravação a bancada se arruma de outro jeito: ver index.html)
   if (COLETIVO) document.body.classList.add('coletivo');
   if (REGRAS.quebraCabeca) document.body.classList.add('quebra');   // (no quebra-cabeça, na tela cheia, o campo de quem joga fica embaixo, no meio: ver index.html)
-  if (REGRAS.zumbis) document.body.classList.add('zumbis');         // (nos zumbis, na tela cheia, o que o jogo disse sobe para cima do mapa, que fica no canto da imagem: ver index.html)
+  if (REGRAS.zumbis || REGRAS.espaco) document.body.classList.add('zumbis');         // (nos zumbis, na tela cheia, o que o jogo disse sobe para cima do mapa, que fica no canto da imagem: ver index.html)
   // O som: uma pílula que diz se está ligado; um clique nela, ou a tecla O, liga e desliga.
   const elSom = document.getElementById('som');
   function mostrarSom() {
@@ -5926,7 +5972,8 @@
   // (No modo voador as teclas do jogo dão lugar às de quem voa, que não são do jogo e por isso vêm explicadas: ver "o modo voador".)
   for (const [classe, fileiras, dica] of [['do-jogo', REGRAS.missoes ? [['Q', 'W', 'E'], ['A', 'S', 'D'], ['Espaço', 'L', 'F']] : REGRAS.zumbis ? [['A', 'D'], ['Espaço', 'L', 'F']] : REGRAS.quebraCabeca ? [['Espaço', 'Tab'], ['L', 'F', 'X']] : [REGRAS.passoDeLado ? ['Q', 'W', 'E'] : ['W'], ['A', 'S', 'D'], ['Espaço', 'Tab'], ['L', 'T', 'F']]],   // (no quebra-cabeça o X desiste, e o T não serve para nada)
     ['do-voador', [['Q', 'W', 'E'], ['A', 'S', 'D'], ['Shift', 'Z', 'Esc']], 'W A S D voam · Q e E descem e sobem · Shift corre · Z vai até o robô · um clique prende o mouse, que passa a virar a câmera · Esc solta'],
-    ['da-pagina', [['1', '2', '3', '4', '5', '6', '7', '8', '9'], ['V', 'M', 'C', 'Shift+T'], ['I', 'R', 'H', 'G', 'O', 'B'].concat(REGRAS.vila ? ['N', 'P'] : [], ['Esc'])].concat(REGRAS.missoes ? [[',', '.', '-', '+']] : [])]]) {   // (nas missões, as quatro últimas teclas recomeçam em outra missão — a vírgula e o ponto — ou em outro nível — o - e o +)
+    ['da-pagina', [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['V', 'M', 'C', 'Shift+T'], ['I', 'R', 'H', 'G', 'O', 'B'].concat(REGRAS.vila ? ['N', 'P'] : [], ['Esc'])].concat(REGRAS.missoes ? [[',', '.', '-', '+']] : REGRAS.espaco ? [[',', '.']] : [])]]) {   // (o 0 é o desafio 10; nele, a vírgula e o ponto recomeçam na etapa anterior e na seguinte)
+      // (nas missões, as quatro últimas teclas recomeçam em outra missão — a vírgula e o ponto — ou em outro nível — o - e o +)
     const grupo = document.createElement('div');
     grupo.className = classe;
     for (const teclas of fileiras) {
@@ -5955,7 +6002,8 @@
     for (const q of variosOlhos() && quadros.length ? quadros.map(c => ({ x: tela.x + c.x, y: tela.y + c.y, w: c.w, h: c.h, r: c.r })) : [tela]) {   // ...e, em cada quadro dela, o que o jogo escreve
       const larguraDoAlvo = 0.1 * q.h * mira.canvas.width / mira.canvas.height + 0.02 * q.w;
       ocupados.push([q.x + q.w - larguraDoAlvo, q.y, larguraDoAlvo, 0.125 * q.h, DO_JOGO]);                                  // o indicador do alvo
-      ocupados.push(REGRAS.inventario ? [q.x + q.w / 2 - 0.39 * q.h, q.y, 0.78 * q.h, 0.215 * q.h, DO_JOGO] : campanha ? [q.x + q.w / 2 - 0.7 * q.h, q.y, 1.4 * q.h, 0.1 * q.h, DO_JOGO] : [q.x + q.w / 2 - 0.09 * q.h, q.y, 0.18 * q.h, 0.1 * q.h, DO_JOGO]);   // o inventário, a faixa da missão ou o contador
+      ocupados.push(REGRAS.inventario ? [q.x + q.w / 2 - 0.39 * q.h, q.y, 0.78 * q.h, 0.215 * q.h, DO_JOGO] : espaco ? [q.x, q.y, 1.3 * q.h, 0.13 * q.h, DO_JOGO] : campanha ? [q.x + q.w / 2 - 0.7 * q.h, q.y, 1.4 * q.h, 0.1 * q.h, DO_JOGO] : [q.x + q.w / 2 - 0.09 * q.h, q.y, 0.18 * q.h, 0.1 * q.h, DO_JOGO]);   // o inventário, a faixa da missão ou o contador
+      if (espaco) ocupados.push([q.x, q.y + 0.6 * q.h, 0.01 * q.w + 0.4 * q.h, 0.4 * q.h, DO_JOGO]);   // (desafio 10: o mapa, no canto de baixo, à esquerda)
       if (zumbi && !semMapaDosZumbis) ocupados.push([q.x, q.y + 0.615 * q.h, 0.01 * q.w + 0.38 * q.h, 0.385 * q.h, DO_JOGO], [q.x + q.w / 2 - 0.3 * q.h, q.y + 0.885 * q.h, 0.6 * q.h, 0.115 * q.h, DO_JOGO]);   // o mapa dos zumbis e as balas
       if (REGRAS.vila) {
         const carro = (q.r ? q.r.estado : estado).dirigindo;
@@ -6040,6 +6088,7 @@
     if (REGRAS.inventario) desenharInventario();
     if (quebra && elPlacar) elPlacar.textContent = placarDoQuebra();   // (as contas do quebra-cabeça, para quem assiste)
     if (zumbi && elPlacar) elPlacar.textContent = placarDoZumbi();     // (e as dos zumbis)
+    if (espaco) { espaco.mostrar(); if (elPlacar) elPlacar.textContent = espaco.placar(); }   // (e as do espaço: a faixa da tarefa, o mapa, os painéis e as contas)
     elStatus.textContent = `desafio: ${DESAFIO}\nsala: ${numero(s.n)}\nfeitos: ${feitos}/${s.objetos.length}\n` +
       `na cabeça: ${estado.naCabeca ? estado.naCabeca.nome : 'nada'}\nmão: ${estado.maoLevantada ? 'levantada' : 'abaixada'}\n` +
       `segurando: ${estado.segurando ? estado.segurando.nome : 'nada'}\npeito: ${estado.texto || '—'}` +
@@ -7641,6 +7690,32 @@
     fimDosZumbis.malha.visible = true;
   }
 
+  // ---------- o espaço (desafio 10) ----------
+  // A missão à Lua mora em outro arquivo, espaco.js: os modelos (o foguete, a base de lançamento, a nave, o módulo lunar,
+  // o rover, a Terra e a Lua), o mundo de cada etapa, as tarefas, as cenas e o que vai por cima da imagem. Aqui fica o
+  // encaixe: o jogo entrega ao módulo o que ele precisa do motor (a cena, o robô, o relógio, a borda dos alvos, a
+  // gravação) e o chama nos pontos em que cada desafio é diferente — andar, virar, o ESPACO, os alvos, a câmera, o
+  // desenho (procurar por `espaco` neste arquivo).
+  // No espaço, o que um botão muda no jogo muda na hora e só depende dos botões, na ordem em que vieram: a gravação
+  // refaz a partida igual sem guardar mais nada. As cenas (o guindaste içando um estágio, o lançamento, o rover andando)
+  // são só o que se vê; o botão que começa uma delas termina quando ela acaba (ver apertar), e quem assiste a uma
+  // gravação espera por ela antes do botão seguinte (ver o fim do arquivo).
+  function criarEspaco() {
+    const g = new T.Group();
+    raiz.add(g);
+    salas[1] = { n: 1, cx: 0, grupo: g, objetos: [], porta: null, cesta: null, chapeu: null, outroRobo: null, presente: null, pessoa: null, geladeira: null, agua: null };
+    vila.focarSol = () => false;                // (o módulo põe aqui as sombras do sol dele: ver desenhar)
+    if (typeof window.espacoDoJogo !== 'function') { console.error('espaco.js não foi carregado'); return; }
+    espaco = window.espacoDoJogo({
+      T, cena, raiz, grupo: g, camera, voador, renderer, luzGeral, lampada, vila, blocos, VOO, vista, REGRAS, ENDERECO, FRAME, GIRO, PASSO, ALTURA_OLHOS, INCLINACAO, ALCANCE,
+      get estado() { return estado; }, get visual() { return visual; }, get robo() { return robo; }, get eu() { return eu; }, get bracoDireito() { return bracoDireito; },
+      hora, resposta, som, mat, malha, luminoso, fazSombra, sombraNoChao, contorno, texturaCanvas, caixaSuave, segurar, alvoAtual, esquecerAlvo() { escolhido = undefined; }, marcarAlvos,
+      assistindo: ASSISTINDO, depressa: () => depressa, acordar: acordarDesenho,
+      anotar: (e, dados) => { if (gravando) gravando.anotar(e, dados); },
+      vencer() { estado.ganhou = true; },       // (a etapa cumprida: daqui em diante a iA recebe os parabéns: ver ponte.js e o servidor)
+    });
+  }
+
   // ---------- botões ----------
   // Os botões do jogo. O teclado e o MCP apertam os mesmos, pelo mesmo nome, e é só isso
   // que o jogador fica sabendo: quais botões existem. O que cada um faz, ele descobre.
@@ -7657,6 +7732,7 @@
   if (zumbi) for (const b of ['TAB', 'T']) BOTOES[b] = () => resposta(`apertar ${b}`, false, 'esse botão não faz nada aqui');   // desafio 8: só A, D, ESPACO, L e F servem
   if (zumbi) BOTOES.L = () => recarregar();     // ...e aqui o L recarrega a arma
   if (campanha) Object.assign(BOTOES, { W: texto => mover('frente', texto), S: texto => mover('tras', texto), Q: texto => mover('esquerda', texto), E: texto => mover('direita', texto) });   // desafio 9: o robô anda, para os quatro lados, e o texto diz quantos passos
+  if (REGRAS.espaco) Object.assign(BOTOES, { W: texto => mover('frente', texto), S: texto => mover('tras', texto), Q: texto => mover('esquerda', texto), E: texto => mover('direita', texto) });   // desafio 10: andar aceita o número de passos no texto (ver espaco.js)
   function acionar(botao, texto) {
     atualizarCarro();                           // (se o carro está em viagem: onde ele está nesta hora)
     atualizarZumbis();                          // (e os zumbis: os que já apareceram, e se algum já chegou)
@@ -7692,6 +7768,7 @@
     ? GRAVACAO.gravar(COLETIVO ? 'V' : DESAFIO, () => ({ versao: VERSAO_DAS_REGRAS, nome: COLETIVO ? 'coletivo' : quemJoga.nome, modelo: COLETIVO ? `${participantes.size} robôs, ${entregas} pedidos` : quemJoga.modelo, botoes: contagem.botoes, imagens: contagem.imagens, ganhou: estado.ganhou, alertas: contagem.alertas || undefined,   // (alertas: quantas vezes alguém pediu um arquivo do jogo sem ser a página, durante a partida: ver anotarAlerta)
       vitoria: contagem.vitoria || undefined, perdeu: estado.perdeu || undefined, assar: REGRAS.vila ? [ASSAR.pronto, ASSAR.queima] : undefined, nivel: quebra ? quebra.n - 2 : undefined, sorte: COLETIVO ? sorte : quebra ? quebra.sorte : zumbi ? zumbi.sorte : undefined, pressa: zumbi && zumbi.pressa !== 1 ? zumbi.pressa : undefined,   // (sorte: o sorteio do começo, no coletivo: ver sortear; no quebra-cabeça, a partida: ver embaralharQuebra)
       zumbis: zumbi && !campanha ? { mortos: zumbi.mortos, tiros: zumbi.tiros, tempo: zumbi.comeco === null ? 0 : Math.round((zumbi.fim !== null ? zumbi.fim : hora()) - zumbi.comeco) } : undefined,   // (as contas dos zumbis, para a lista de replays e para o recorde)
+      espaco: espaco ? espaco.resumo() : undefined,   // (desafio 10: a etapa, as tarefas cumpridas, os erros e o tempo)
       missao: campanha ? resumoDaCampanha() : undefined,   // (nas missões: qual missão, o nível, se foi cumprida e as contas)
       quebra: quebra && quebra.fim !== null ? Object.assign({ pontos: quebra.pontos, desistiu: quebra.desistiu, total: quebra.total }, quebra.contas) : undefined }))   // (o resultado do quebra-cabeça, para a lista de replays)
     : null;
@@ -7819,6 +7896,11 @@
       elPlacar = pedaco('span', placarDoZumbi());
       linha('linha', elPlacar);
     }
+    if (espaco) {                               // no espaço: a etapa, e a tarefa da vez com as contas
+      linha('titulo', espaco.titulo());
+      elPlacar = pedaco('span', espaco.placar());
+      linha('linha', elPlacar);
+    }
     if (intencoes.length) {
       barra('o que pretende');
       if (elMoldura.parentNode !== elQuer) elQuer.append(elMoldura);
@@ -7862,7 +7944,8 @@
   function apertar(botao, texto, quem, nome, modelo, intencao) {
     if (ASSISTINDO) return undefined;           // numa gravação ninguém joga
     if (COLETIVO) return apertarNoColetivo(botao, texto, quem, nome, modelo, intencao);
-    const existe = Object.prototype.hasOwnProperty.call(BOTOES, botao), deIA = Number.isInteger(quem) && quem > 0, quer = semControle(intencao, 140);
+    if (espaco && espaco.ocupado() && botao !== 'F') return undefined;   // (desafio 10: no meio de uma cena o botão não vale, e nem vai para a gravação — a iA não chega aqui, porque o botão dela só termina com a cena; é o teclado)
+    const existe =Object.prototype.hasOwnProperty.call(BOTOES, botao), deIA = Number.isInteger(quem) && quem > 0, quer = semControle(intencao, 140);
     if (deIA) apresentar(quem, nome, modelo);
     if (deIA && existe && !estado.ganhou) {     // (depois da vitória nada disso é cobrado)
       if (!quemJoga.nome || !quemJoga.modelo) return { aviso: 'semNome' };
@@ -7875,15 +7958,16 @@
     let saida, tropeco = null;
     horaDaJogada = Math.round(performance.now() - NASCEU);
     const t = horaDaJogada, giroDeAntes = zumbi && zumbi.giro, andarDeAntes = campanha && campanha.andar;
-    try { if (existe) { tocarNoQuebra(); tocarNoZumbi(); } saida = acionar(botao, texto); } catch (e) { tropeco = e; } finally { horaDaJogada = null; }   // (o relógio do quebra-cabeça começa no primeiro botão)
+    try { if (existe) { tocarNoQuebra(); tocarNoZumbi(); if (espaco) espaco.tocar(); } saida = acionar(botao, texto); } catch (e) { tropeco = e; } finally { horaDaJogada = null; }   // (o relógio do quebra-cabeça começa no primeiro botão)
     if (existe) {
       mostrarIntencao(botao, quer);
       if (botao === 'F') contagem.imagens++; else contagem.botoes++;
       if (estado.ganhou && !contagem.vitoria) contagem.vitoria = { botoes: contagem.botoes, imagens: contagem.imagens, tempo: t };   // (quantos botões e quanto tempo até vencer: o que a iA apertar depois não entra no pódio)
-      const numero = botao === 'TAB' ? semControle(texto, 2) : campanha && ['W', 'S', 'Q', 'E'].includes(botao) && passosPedidos(texto) > 1 ? String(passosPedidos(texto)) : '';   // o TAB com número (ver escolher); nas missões, quantos passos (ver andarNaCampanha)
+      const numero = botao === 'TAB' ? semControle(texto, 2) : espaco ? espaco.textoDoBotao(botao, texto) : campanha && ['W', 'S', 'Q', 'E'].includes(botao) && passosPedidos(texto) > 1 ? String(passosPedidos(texto)) : '';   // o TAB com número (ver escolher); nas missões, quantos passos (ver andarNaCampanha)
       if (gravando) gravando.anotar('botao', Object.assign({ t, b: botao }, botao === 'T' ? { x: estado.texto } : numero ? { x: numero } : null, quer ? { q: quer } : null), true);
     }
     if (tropeco) throw tropeco;
+    if (espaco && botao !== 'F') { const fimDaCena = espaco.aoFim(); if (fimDaCena) return fimDaCena.then(() => saida); }   // (desafio 10: o botão que começou uma cena — o guindaste, uma queima, uma caminhada do rover — só termina quando ela acaba)
     if (campanha && campanha.andar && campanha.andar !== andarDeAntes) return aoFimDaCaminhada();   // (nas missões, a caminhada que este botão começou: ele só termina quando o robô para)
     if (zumbi && zumbi.giro && zumbi.giro !== giroDeAntes) return aoFimDoGiro();   // (nos zumbis, o giro que este botão começou: ele só termina quando o robô acaba de virar)
     return saida;
@@ -8262,7 +8346,7 @@
   //  lado e zoom: de que ombro ela olha (1 = o direito, -1 = o esquerdo, 0 = bem atrás) e quanto se afasta: ver "por trás do robô")
   const vista = { voando: false, atras: false, posta: false, x: 0, y: 2, z: 0, yaw: 0, pitch: 0, lado: 1, zoom: 1 };
   const solto = () => vista.voando && !vista.atras;   // a câmera está na mão de quem assiste (o modo voador)?
-  const PODE_SEGUIR = ASSISTINDO && !COLETIVO;        // a visão por trás: só nas gravações, e só onde o robô joga sozinho
+  const PODE_SEGUIR = (ASSISTINDO || !!REGRAS.espaco) && !COLETIVO;   // (no desafio 10 a câmera de fora que o jogo leva vale também ao vivo: é dela que se veem o foguete e a nave)        // a visão por trás: só nas gravações, e só onde o robô joga sozinho
   const VISTAS = PODE_SEGUIR ? ['ia', 'atras', 'voador'] : ['ia', 'voador'];
   const vistaAtual = () => !vista.voando ? 'ia' : vista.atras ? 'atras' : 'voador';
   const TECLAS_DO_VOO = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight']), apertadas = new Set();
@@ -8270,11 +8354,13 @@
   // Até onde a câmera vai. Nas salas com espelho ela não sai do prédio: de fora dele, ou de
   // trás do espelho, o truque do reflexo ficaria à mostra (o mundo é desenhado duas vezes).
   const VOO = REGRAS.vila ? { x1: CIDADE.oeste - 14, x2: 162, y1: 0.25, y2: 36, z1: CIDADE.sul - 14, z2: 138 }   // (até a cachoeira, a leste, e a hidrelétrica, ao norte)
+    : REGRAS.espaco ? { x1: -400, x2: 400, y1: 0.25, y2: 300, z1: -400, z2: 400 }   // (no espaço cada etapa acerta estes limites: ver espaco.js)
     : { x1: centro(1) - SALA.L / 2 + 0.15, x2: centro(REGRAS.salas) + SALA.L / 2 - 0.15, y1: 0.25, y2: SALA.A - 0.15, z1: Z_ESPELHO + 0.15, z2: SALA.P / 2 - 0.15 };
   // Põe a câmera perto do robô, olhando para ele: de preferência atrás dele, a 2,3 m e mais
   // alta do que ele, mas dentro do cômodo em que ele está e fora dos móveis. Se atrás houver
   // uma parede ou um móvel, vai para o lado em que há mais espaço.
   function irAteORobo() {
+    if (espaco) { Object.assign(vista, { posta: true }, espaco.verDeFora()); return; }   // (desafio 10: cada etapa diz de onde se vê bem — a base, a nave, o rover)
     const a = estado.rumo * GIRO;
     const c = REGRAS.vila ? areas[estado.sala] : { x1: centro(estado.sala) - SALA.L / 2, x2: centro(estado.sala) + SALA.L / 2, z1: -SALA.P / 2, z2: SALA.P / 2 };
     const noMeioDeUmMovel = (x, z) => blocos.some(b => x > b.x1 - 0.15 && x < b.x2 + 0.15 && z > b.z1 - 0.15 && z < b.z2 + 0.15);
@@ -8328,7 +8414,7 @@
     if (estado.dirigindo) return true;
     const m = ATRAS.folga;
     if (blocos.some(b => b.r ? Math.hypot(x - b.cx, z - b.cz) < b.r + 0.12 : x > b.x1 - 0.12 && x < b.x2 + 0.12 && z > b.z1 - 0.12 && z < b.z2 + 0.12)) return false;
-    if (REGRAS.zumbis) return true;             // (o campo é aberto: só as coisas dele barram)
+    if (REGRAS.zumbis || REGRAS.espaco) return true;   // (o campo é aberto: só as coisas dele barram)
     if (REGRAS.vila) return Object.values(areas).some(a => cabeNoLugar(a, x, z, m)) || portasDaVila.some(p => p.aberta && noVaoDe(p, x, z));
     return Object.values(salas).some(s => (Math.abs(x - centro(s.n)) <= SALA.L / 2 - m && Math.abs(z) <= SALA.P / 2 - m)
       || (s.porta && s.porta.aberta && Math.abs(x - centro(s.n) - SALA.L / 2) <= m + 0.01 && noVao(z)));
@@ -8341,16 +8427,17 @@
     return Math.min(d, longe);
   }
   // A câmera, nesse ponto, está no mesmo lugar que o robô (e não espiando por uma porta)? E debaixo de um teto?
-  const juntoDoRobo = (x, z) => REGRAS.zumbis || !!estado.dirigindo || (REGRAS.vila ? !!areas[estado.sala] && cabeNoLugar(areas[estado.sala], x, z, ATRAS.folga - 0.01)
+  const juntoDoRobo = (x, z) => REGRAS.zumbis || !!REGRAS.espaco || !!estado.dirigindo || (REGRAS.vila ? !!areas[estado.sala] && cabeNoLugar(areas[estado.sala], x, z, ATRAS.folga - 0.01)
     : Math.abs(x - centro(estado.sala)) <= SALA.L / 2 - ATRAS.folga + 0.01);
   const sobTeto = (x, z) => {
-    if (REGRAS.zumbis || estado.dirigindo) return false;
+    if (REGRAS.zumbis || REGRAS.espaco || estado.dirigindo) return false;
     if (!REGRAS.vila) return true;
     const a = Object.values(areas).find(q => cabeNoLugar(q, x, z, 0));
     return !!a && typeof a.luz !== 'function' && a.luz.forca !== 0;   // (a rua, a hidrelétrica e a cachoeira ficam ao ar livre: quem as ilumina é o sol)
   };
   // Leva a câmera para o lugar dela atrás do robô (dt: o tempo desde o último quadro; Infinity: de uma vez).
   function seguir(dt) {
+    if (espaco && espaco.seguir(vista, dt)) return;   // (desafio 10: na viagem, a câmera de fora acompanha a nave)
     const noCarro = !!estado.dirigindo, longe = (noCarro ? ATRAS.noCarro : ATRAS.longe) * vista.zoom, chao = visual.chao;
     let melhor = null;
     for (const lado of [1, -1, 0]) {
@@ -8405,7 +8492,8 @@
   function porPensamento() {
     if (!elPensa) return;
     const ultima = COLETIVO ? atual.dentro && atual.intencao : intencoes[intencoes.length - 1];   // (no coletivo: o que pretende o robô que jogou por último)
-    v3.set(visual.x, 1.52 + visual.chao, visual.z).applyMatrix4(voador.matrixWorldInverse);
+    if (espaco) v3.copy(espaco.cabeca()); else v3.set(visual.x, 1.52 + visual.chao, visual.z);   // (desafio 10: a cabeça do robô onde ele estiver, ou a do rover)
+    v3.applyMatrix4(voador.matrixWorldInverse);
     if (!ultima || v3.z > -0.15) { elPensa.hidden = true; return; }      // nada a dizer, ou o robô está atrás de quem olha
     const longe = -v3.z;
     v3.applyMatrix4(voador.projectionMatrix);
@@ -8602,9 +8690,10 @@
       case 'Digit7': case 'Numpad7': comecar(7); break;
       case 'Digit8': case 'Numpad8': comecar(8); break;
       case 'Digit9': case 'Numpad9': comecar(9); break;
+      case 'Digit0': case 'Numpad0': comecar(10); break;   // (o 0 é o desafio 10)
       // nas missões (desafio 9): a vírgula e o ponto recomeçam na missão anterior e na seguinte; o - e o +, um nível abaixo e um acima
-      case 'Comma': if (campanha) trocarMissao(-1, 0); break;
-      case 'Period': if (campanha) trocarMissao(1, 0); break;
+      case 'Comma': if (espaco) espaco.trocarEtapa(-1); else if (campanha) trocarMissao(-1, 0); break;   // (no desafio 10: a etapa anterior e a seguinte)
+      case 'Period': if (espaco) espaco.trocarEtapa(1); else if (campanha) trocarMissao(1, 0); break;
       case 'Minus': case 'NumpadSubtract': if (campanha) trocarMissao(0, -1); break;
       case 'Equal': case 'NumpadAdd': if (campanha) trocarMissao(0, 1); break;
     }
@@ -8612,6 +8701,7 @@
 
   // ---------- início ----------
   if (REGRAS.vila) criarVila();                 // desafio 4: a vila inteira existe desde o começo
+  else if (REGRAS.espaco) criarEspaco();        // desafio 10: a etapa pedida (a base, a viagem ou a Lua), montada por espaco.js
   else if (REGRAS.zumbis) { criarCampo(); if (campanha) prepararCampanha(ENDERECO.get('missao'), ENDERECO.get('nivel')); }   // desafio 8: o campo dos zumbis; desafio 9: o campo e a missão pedida, no nível pedido
   else {
     const primeira = criarSala(1);
@@ -8625,7 +8715,7 @@
   // resultado: o jogo acabou para quem joga? (no desafio 4 dá para perder: o bolo queima)
   // (verDe: põe a câmera de quem voa num ponto, olhando para outro: é de quem assiste e dos testes, e não muda nada no jogo)
   window.jogo = { apertar, comecar, mover, virar, pegar, levantar, escrever, frame, reiniciar, get estado() { return estado; }, salas, get itens() { return itens; }, desafio: COLETIVO ? 'V' : DESAFIO, vila, robos, som, entrar: entrarNoJogo, sair: sairDoJogo, diagnostico: () => ultima,
-    quebra, zumbi, campanha, alerta: anotarAlerta, novidades: () => zumbi ? novidadesDoZumbi() : novidadesDoQuebra(),       // (no quebra-cabeça: o estado dele, para os testes, e o recado do fim, que vai junto com a resposta do botão: ver ponte.js)
+    quebra, zumbi, campanha, get espaco() { return espaco; }, alerta: anotarAlerta, novidades: () => espaco ? espaco.novidades() : zumbi ? novidadesDoZumbi() : novidadesDoQuebra(),       // (no quebra-cabeça: o estado dele, para os testes, e o recado do fim, que vai junto com a resposta do botão: ver ponte.js)
     resultado: () => estado.ganhou ? 'ganhou' : estado.perdeu ? 'perdeu' : '',
     verDe(x, y, z, paraX, paraY, paraZ) {
       const dx = paraX - x, dy = paraY - y, dz = paraZ - z;
@@ -8652,6 +8742,7 @@
     desenharQuer();
     if (elAjuda.classList.contains('solta')) elAjuda.hidden = true;
   }
+  if (espaco) desenharQuer();                   // no espaço: a etapa e a tarefa da vez no campo de quem assiste, desde o começo
   if (campanha) {                               // nas missões: as contas no campo de quem assiste, desde o começo; e o recorde desta missão — o nível mais alto em que uma iA com nome a cumpriu
     desenharQuer();
     if (GRAVACAO && GRAVACAO.noServidor && !ASSISTINDO) GRAVACAO.listar().then(lista => {
@@ -8687,6 +8778,7 @@
       if (assar[0] > 0 && assar[1] > assar[0]) { ASSAR.pronto = assar[0]; ASSAR.queima = assar[1]; }       // o tempo de forno que valia naquela partida
       if (COLETIVO && Number.isInteger(gravada.resumo.sorte) && gravada.resumo.sorte > 0) sortear(gravada.resumo.sorte);   // ...e o sorteio do começo (sem ele na gravação, fica a ordem de antes)
       if (quebra && Number.isInteger(gravada.resumo.sorte) && gravada.resumo.sorte >= 0) { embaralharQuebra(gravada.resumo.sorte); resposta('gravação', true, 'a partida dela'); }   // ...a figura e as peças daquela partida...
+      if (espaco) espaco.assistir(gravada.resumo);                                                                     // ...a etapa daquela partida da missão à Lua...
       if (zumbi) sortearZumbis(Number(gravada.resumo.sorte), Number(gravada.resumo.pressa));                            // ...de que lado vinha cada zumbi, e com que pressa...
       if (campanha) {                                                                                                  // ...a missão e o nível daquela partida, com o campo dela; e a conta, que não passa da hora do próximo acontecimento gravado (ver "as missões")...
         const g = gravada.resumo.missao && typeof gravada.resumo.missao === 'object' ? gravada.resumo.missao : {};
@@ -8716,9 +8808,10 @@
       if (!(Number(gravada.resumo.versao) >= 3)) portasNaoFecham = true;                                                // ...as portas, que não fechavam...
       if (!(Number(gravada.resumo.versao) >= 2)) { ordemAntiga = true; resposta('gravação', true, 'regras antigas'); }   // ...e a ordem dos alvos
       toca = GRAVACAO.tocador(gravada, {
-        titulo: (COLETIVO ? 'Vila coletiva' : `Desafio ${DESAFIO}`) + (campanha ? ` · missão ${campanha.m}, nível ${campanha.nivel}` : '') + (nome ? ` · ${nome}` : '') + (modelo ? ` (${modelo})` : ''),
+        titulo: (COLETIVO ? 'Vila coletiva' : `Desafio ${DESAFIO}`) + (campanha ? ` · missão ${campanha.m}, nível ${campanha.nivel}` : '') + (espaco ? ` · etapa ${espaco.etapa}` : '') + (nome ? ` · ${nome}` : '') + (modelo ? ` (${modelo})` : ''),
         nomeDoPasso: 'botão',
         doComeco: false,
+        livre: () => !espaco || !espaco.ocupado(),   // (desafio 10: o botão seguinte espera a cena do anterior acabar — o guindaste, o lançamento)
         ehPasso: ev => ev.e === 'botao',        // cada botão é uma parada de quem anda para a frente e para trás — a imagem pedida (F) também: não muda nada no jogo, mas é quando se lê o que a iA queria ver
         aplicar(ev, rapido) {                   // (rapido: a gravação está pulando para outro ponto — o que é só de ver e de ouvir fica para o fim do pulo: ver assentar)
           depressa = rapido === true;
@@ -8734,7 +8827,7 @@
           const ler = (anterior.b === 'F' ? 500 : 900) + 35 * semControle(anterior.q, 140).length;
           return anterior.e === 'botao' && anterior.q && ev.r === anterior.r ? ler : Math.min(intervalo, ler);
         },
-        assentar() { animar(1, 1); aplicarVisual(); mostrarOJogo(); desenharQuer(); acordarDesenho(0, true); },
+        assentar() { if (espaco) espaco.assentar(); animar(1, 1); aplicarVisual(); mostrarOJogo(); desenharQuer(); acordarDesenho(0, true); },
       });
       function refazer(ev) {
         if (COLETIVO) {                       // no coletivo: quem entrou, quem saiu e o botão de cada robô (r: o número dele)
@@ -8759,7 +8852,7 @@
         if (zumbi && ev.e === 'fim') { horaGravada = Math.max(0, Number(ev.t) || 0); atualizarZumbis(); return; }   // (nos zumbis: a hora em que um deles encostou no robô)
         if (ev.e !== 'botao') return;
         horaGravada = horaDaJogada = Math.max(0, Number(ev.t) || 0);     // o botão vale na hora em que foi apertado ao vivo
-        try { tocarNoQuebra(); tocarNoZumbi(); if (ev.b !== 'F') acionar(String(ev.b), ev.x); else atualizarZumbis(); } finally { horaDaJogada = null; }
+        try { tocarNoQuebra(); tocarNoZumbi(); if (espaco) espaco.tocar(); if (ev.b !== 'F') acionar(String(ev.b), ev.x); else atualizarZumbis(); } finally { horaDaJogada = null; }
         mostrarIntencao(String(ev.b), semControle(ev.q, 140));
       }
       ajustarTamanho(true);                     // (o painel da gravação vai para o lugar que tem no arranjo da página: ver repartir)

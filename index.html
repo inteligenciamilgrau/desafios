@@ -328,7 +328,7 @@
 <div id="mensagem" class="painel"></div>
 
 <!-- Só quais botões existem: o jogo não diz o que cada botão faz.
-     (As últimas linhas são da página, não do jogo: 1 a 9, V, M e Shift+T começam um desafio,
+     (As últimas linhas são da página, não do jogo: 1 a 9, 0 (o desafio 10), V, M e Shift+T começam um desafio,
      C troca a visão de quem assiste, B troca o arranjo da página, I é o modo iA, R recomeça, H esconde
      esta lista, G abre os replays e Esc abre o menu dos jogos. Nos desafios M e T, arena.js troca esta lista pela dos dois jogadores.) -->
 <div id="ajuda" class="painel">  W
@@ -336,7 +336,7 @@ A S D
 Espaço Tab
 L T F
 
-1 2 3 4 5 6 7 8 9 V M C Shift+T
+1 2 3 4 5 6 7 8 9 0 V M C Shift+T
 I R H G Esc</div>
 
 <!-- A barra da config (o som, a visão, o arranjo, o MCP, os replays e os jogos): ver a outra barra, acima. -->
@@ -378,6 +378,7 @@ I R H G Esc</div>
 
 <script src="vendor/three.min.js"></script>
 <script src="gravacao.js"></script>
+<script src="espaco.js"></script>
 <script src="jogo.js"></script>
 <script src="arena.js"></script>
 <script src="ponte.js"></script>
@@ -397,7 +398,7 @@ I R H G Esc</div>
 <script>
 (() => {
   'use strict';
-  // cada jogo: o que vai em ?desafio=, a tecla, o nome e uma linha para quem assiste lembrar o que é
+  // cada jogo: o que vai em ?desafio=, a tecla, o nome e uma linha para quem assiste lembrar o que é (e, no desafio 10, a etapa, que vai em ?missao=)
   const JOGOS = [
     ['1', '1', 'Desafio 1', 'O quarto do espelho, sem instrução nenhuma'],
     ['2', '2', 'Desafio 2', 'O quarto do espelho: "Dê o objeto para o robô"'],
@@ -408,31 +409,36 @@ I R H G Esc</div>
     ['7', '7', 'Desafio 7', 'O quebra-cabeça de 9 peças, com pontuação'],
     ['8', '8', 'Desafio 8', 'Os zumbis: virar e atirar, com recorde'],
     ['9', '9', 'Desafio 9', 'Apocalipse zumbi: as missões do abrigo, em 10 níveis'],
+    ['10', '0', 'Desafio 10', 'Missão à Lua, etapa 1: montar o foguete na base de lançamento'],
+    ['10', '', 'Desafio 10 · etapa 2', 'Missão à Lua: a viagem, do lançamento ao pouso, de dentro da nave', '2'],
+    ['10', '', 'Desafio 10 · etapa 3', 'Missão à Lua: o rover na Lua, e a volta para a vila', '3'],
     ['V', 'V', 'Vila coletiva', 'Até quatro iAs na cidade, cada uma com a sua missão'],
     ['M', 'M', 'Galinha Pong', 'Duas iAs, uma contra a outra, na quadra'],
     ['T', 'T', 'Treino de Galinha Pong', 'Uma iA contra o robô da casa'],
   ];
   const menu = document.getElementById('menu'), lista = menu.querySelector('.lista'), pilula = document.getElementById('abrirMenu');
-  const endereco = new URLSearchParams(location.search), atual = endereco.get('desafio') || '1', assistindo = endereco.has('assistir');
+  const endereco = new URLSearchParams(location.search), atual = endereco.get('desafio') || '1', etapaAtual = endereco.get('missao') || '1', assistindo = endereco.has('assistir');
   // Começa o jogo `id`: a página recarrega só com ele no endereço (o arranjo da página e o painel de depuração continuam como estavam).
-  function ir(id) {
+  function ir(id, etapa) {
     try { sessionStorage.removeItem('quadra.entrada'); sessionStorage.removeItem('vila.entrada'); } catch (e) { }
     const p = new URLSearchParams();
     p.set('desafio', id);
+    if (etapa) p.set('missao', etapa);
     for (const k of ['painel', 'depurar']) if (endereco.has(k)) p.set(k, endereco.get(k));
     if ('?' + p.toString() === location.search) location.reload(); else location.search = p.toString();
   }
-  for (const [id, tecla, nome, nota] of JOGOS) {
+  for (const [id, tecla, nome, nota, etapa] of JOGOS) {
+    const esteAberto = id === atual && !assistindo && (id !== '10' || (etapa || '1') === etapaAtual);
     const item = document.createElement('button'), marca = document.createElement('span'), corpo = document.createElement('span'), titulo = document.createElement('b'), linha = document.createElement('span');
     item.type = 'button';
-    item.className = 'item' + (id === atual && !assistindo ? ' atual' : '');
-    marca.className = 'tecla'; marca.textContent = tecla;
+    item.className = 'item' + (esteAberto ? ' atual' : '');
+    marca.className = 'tecla'; marca.textContent = tecla || '·';
     titulo.textContent = nome;
-    if (id === atual && !assistindo) { const agora = document.createElement('span'); agora.className = 'agora'; agora.textContent = 'aberto agora'; titulo.appendChild(agora); }
+    if (esteAberto) { const agora = document.createElement('span'); agora.className = 'agora'; agora.textContent = 'aberto agora'; titulo.appendChild(agora); }
     linha.className = 'nota'; linha.textContent = nota;
     corpo.append(titulo, linha);
     item.append(marca, corpo);
-    item.addEventListener('click', () => ir(id));
+    item.addEventListener('click', () => ir(id, etapa));
     lista.appendChild(item);
   }
   const aberto = () => !menu.hidden;
@@ -451,7 +457,7 @@ I R H G Esc</div>
     }
     if (!aberto()) return;
     e.stopImmediatePropagation();
-    const tecla = e.key.length === 1 ? e.key.toUpperCase() : '', jogo = JOGOS.find(j => j[1] === tecla);
+    const tecla = e.key.length === 1 ? e.key.toUpperCase() : '', jogo = tecla ? JOGOS.find(j => j[1] === tecla) : null;
     if (jogo && !e.repeat) { e.preventDefault(); ir(jogo[0]); }
     else if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
   }, true);
