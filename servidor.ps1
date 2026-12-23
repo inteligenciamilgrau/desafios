@@ -65,6 +65,7 @@ $ARQUIVOS = @{
   '/espaco.js'           = 'espaco.js', 'text/javascript; charset=utf-8'
   '/zumbis.js'           = 'zumbis.js', 'text/javascript; charset=utf-8'
   '/zumbis-arte.js'      = 'zumbis-arte.js', 'text/javascript; charset=utf-8'
+  '/cidade-zumbi.js'     = 'cidade-zumbi.js', 'text/javascript; charset=utf-8'
   '/casas.js'            = 'casas.js', 'text/javascript; charset=utf-8'
   '/casas-arte.js'       = 'casas-arte.js', 'text/javascript; charset=utf-8'
   '/cidade.js'           = 'cidade.js', 'text/javascript; charset=utf-8'
@@ -113,7 +114,7 @@ $NOME_DO_COOKIE = 'espelho_pagina'
 # O que quem chega sem a credencial ve (um navegador que o servidor nao abriu).
 $PAGINA_RECUSADA = $utf8.GetBytes('<!doctype html><meta charset="utf-8"><title>Jogo</title><body style="font:16px system-ui,sans-serif;margin:40px;max-width:560px"><h3>Esta p&aacute;gina s&oacute; abre no navegador que o servidor do jogo abriu.</h3><p>Feche a janela do servidor e ligue de novo (iniciar-mcp.bat): ele abre a p&aacute;gina do jogo sozinho.</p></body>')
 # Os arquivos do projeto, pelo nome: pedir um deles fora do endereco da pagina tambem e um alerta.
-$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'espaco.js', 'zumbis.js', 'zumbis-arte.js', 'casas.js', 'casas-arte.js', 'cidade.js', 'cidade-arte.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
+$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'espaco.js', 'zumbis.js', 'zumbis-arte.js', 'cidade-zumbi.js', 'casas.js', 'casas-arte.js', 'cidade.js', 'cidade-arte.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
 $LIMITE_CONEXOES = 500    # quantas iAs diferentes o servidor guarda de memoria
 $HOSTS = "localhost:$Porta", "127.0.0.1:$Porta"      # os unicos nomes pelos quais o servidor atende
 $LIMITE_CORPO = 8MB       # maior pedido aceito (um frame em PNG tem por volta de 1 MB)

@@ -5757,21 +5757,21 @@
   // aparecia sozinho no pé da imagem, e a iA achava que estava no chão)
   const BRACO = { caido: 0, parado: 1.23, estendido: 1.75, levantado: BRACO_LEVANTADO, apontando: 1.7, recarregando: 0.95 };   // (apontando: o braço da arma, no desafio dos zumbis; recarregando: ele desce enquanto a arma recarrega)
   // Aproxima o que se vê do estado do jogo: k = fração do caminho (1 = chega de uma vez).
-  function animarRobo(k) {
+  function animarRobo(k, kPorta) {
     const carregando = REGRAS.bracoCaido ? BRACO.caido : BRACO.estendido;
     const braco = REGRAS.zumbis ? (zumbi.pronta !== null && hora() < zumbi.pronta ? BRACO.recarregando : BRACO.apontando) : estado.maoLevantada ? BRACO.levantado : estado.segurando ? carregando : (REGRAS.bracoCaido ? BRACO.caido : BRACO.parado);
     const l = luzDaqui(), alvo = { x: estado.x, z: estado.z, yaw: estado.rumo * GIRO, braco, bracoEsq: REGRAS.bracoCaido ? BRACO.caido : BRACO.parado, luz: l.x, luzY: l.y, luzZ: l.z, forca: l.forca, chao: alturaDoChao(estado.x, estado.z) };
     for (const c in alvo) visual[c] += (alvo[c] - visual[c]) * k;
     if (zumbi && ZUMBI.giro > 0) visual.yaw = rumoNaHora(hora()) * GIRO;   // (nos zumbis o robô vira no tempo do jogo, e não no do desenho: ver rumoNaHora)
-    if (campanha) { const p = posicaoNaHora(hora()); visual.x = p.x; visual.z = p.z; }   // (...e, nas missões, anda no tempo do jogo: ver posicaoNaHora)
+    if (campanha) { const p = posicaoNaHora(hora()); visual.x = p.x; visual.z = p.z; if (campanha.mundo) visual.chao = campanha.mundo.altura(p.x, p.z, estado.piso); if (campanha.obra) campanha.obra.passo(kPorta === undefined ? k : kPorta, visual, estado.piso, performance.now() / 1000, vista.voando); }   // (...e, nas missões, anda no tempo do jogo: ver posicaoNaHora)
     const carro = estado.dirigindo;
     if (carro && carro.viagem) Object.assign(visual, { x: carro.x, z: carro.z, yaw: carro.yaw });   // em viagem, o robô vai exatamente onde o carro está
   }
   function animar(k, kPorta) {
     atualizarPedidos();                         // (no coletivo: os pedidos cuja hora chegou)
-    if (zumbi) { atualizarZumbis(); porZumbis(k); desenharRadar(); desenharPente(); if (campanha) desenharOrdem(); }   // (os zumbis, onde estão nesta hora; e o mapa deles e as balas, na imagem; nas missões, também a faixa do alto)
+    if (zumbi) { atualizarZumbis(); porZumbis(k); desenharRadar(); desenharPente(); if (campanha) { desenharOrdem(); desenharLista(); desenharDica(); } }   // (os zumbis, onde estão nesta hora; e o mapa deles e as balas, na imagem; nas missões, também a faixa do alto)
     atualizarCarro();                           // (o carro em viagem)
-    animarRobo(k);
+    animarRobo(k, kPorta);
     if (espaco) espaco.animar(k);               // (desafio 10: o mundo da etapa, como o jogo diz que está)
     for (const gel of abrem) {                  // as duas portas da geladeira (ou do armário) giram para fora, uma para cada lado
       gel.vis += ((gel.aberta ? 1 : 0) - gel.vis) * kPorta;
@@ -6139,6 +6139,12 @@
     const lo = Math.min(0.15 * meiaAltura * ordem.canvas.width / ordem.canvas.height, 1.92 * meiaAltura * camera.aspect), ao = lo * ordem.canvas.height / ordem.canvas.width;
     ordem.malha.scale.set(lo, ao, 1);
     ordem.malha.position.set(0, meiaAltura * 0.975 - ao / 2, -1);
+    // (missão 4) a lista das tarefas, no alto, à direita, debaixo da faixa; e, em cima das balas, o que o ESPACO faz ali: abrir a porta, ligar o rádio...
+    const ll = Math.min(0.96 * meiaAltura, 0.8 * meiaAltura * camera.aspect), al = ll * lista.canvas.height / lista.canvas.width, ld = 1.0 * meiaAltura, ad = ld * dica.canvas.height / dica.canvas.width;
+    lista.malha.scale.set(ll, al, 1);
+    lista.malha.position.set(direita - ll / 2, meiaAltura * 0.955 - ao - al / 2, -1);
+    dica.malha.scale.set(ld, ad, 1);
+    dica.malha.position.set(Math.max(0, -direita + lr + 0.06 * meiaAltura + ld / 2), -meiaAltura * 0.95 + ap + ad / 2, -1);
     colchetes.scale.set(LARGURA_DAS_MARCAS, LARGURA_DAS_MARCAS * 236 / 1024, 1);
     colchetes.position.set(0, 0, -1);
     if (espaco) espaco.arrumarHUD(meiaAltura, camera.aspect);   // (desafio 10: a faixa da tarefa, o mapa e os painéis de cada etapa)
@@ -6303,6 +6309,7 @@
       const larguraDoAlvo = 0.1 * q.h * mira.canvas.width / mira.canvas.height + 0.02 * q.w;
       ocupados.push([q.x + q.w - larguraDoAlvo, q.y, larguraDoAlvo, 0.125 * q.h, DO_JOGO]);                                  // o indicador do alvo
       ocupados.push(REGRAS.inventario ? [q.x + q.w / 2 - 0.39 * q.h, q.y, 0.78 * q.h, 0.215 * q.h, DO_JOGO] : espaco ? [q.x, q.y, 1.3 * q.h, 0.13 * q.h, DO_JOGO] : campanha ? [q.x + q.w / 2 - 0.7 * q.h, q.y, 1.4 * q.h, 0.1 * q.h, DO_JOGO] : [q.x + q.w / 2 - 0.09 * q.h, q.y, 0.18 * q.h, 0.1 * q.h, DO_JOGO]);   // o inventário, a faixa da missão ou o contador
+      if (campanha && campanha.tarefas.length) ocupados.push([q.x + q.w - 0.49 * q.h, q.y + 0.08 * q.h, 0.49 * q.h, 0.33 * q.h, DO_JOGO]);   // (missão 4 do desafio 9: a lista das tarefas)
       if (espaco) ocupados.push([q.x, q.y + 0.6 * q.h, 0.01 * q.w + 0.4 * q.h, 0.4 * q.h, DO_JOGO]);   // (desafio 10: o mapa, no canto de baixo, à esquerda)
       if (zumbi && !semMapaDosZumbis) ocupados.push([q.x, q.y + 0.615 * q.h, 0.01 * q.w + 0.38 * q.h, 0.385 * q.h, DO_JOGO], [q.x + q.w / 2 - 0.3 * q.h, q.y + 0.885 * q.h, 0.6 * q.h, 0.115 * q.h, DO_JOGO]);   // o mapa dos zumbis e as balas
       if (REGRAS.vila) {
@@ -7058,7 +7065,9 @@
     if (window.zumbisReais) {                   // o visual realista (ver zumbis.js): o campo, a pistola e os zumbis são os de lá. O que vem abaixo é o desenho simples, de blocos.
       realista = window.zumbisReais.montar({
         cena, camera, voador, renderer, luzGeral, lampada, ZUMBI, GIRO, FRAME, caixaSuave,
-        campanha: campanha && { X: CAMPANHA.x, Z1: CAMPANHA.z1, Z2: CAMPANHA.z2, get obstaculos() { return campanha.obstaculos; } },
+        campanha: campanha && { get X() { return campanha.lim.x; }, get Z1() { return campanha.lim.z1; }, get Z2() { return campanha.lim.z2; }, get obstaculos() { return campanha.obstaculos; },
+          ocupado: (x, z) => !!campanha.planta && (campanha.planta.ocupado(x, z, 0.1) || (!!campanha.planta.rua && (Math.abs(x) < 6.1 || (x > 7.8 && x < 19 && z > -50.8 && z < -39.2)))),   // (onde não nasce capim)
+          adiante(x, z, fx, fz) { const r = campanha.mundo && campanha.mundo.raio(x, z, x + fx * 20, z + fz * 20, estado.piso || 0); return r ? r.d : null; } },
         raizDoCampo: () => salas[1].grupo,
         longe(c, v) { c.far = 200; v.far = 340; },
         recarga: () => prazoDoZumbi(ZUMBI.recarga),
@@ -7103,11 +7112,10 @@
     grama.repeat.set(70, 70);
     malha(g, new T.CircleGeometry(180, 48), mat(0xffffff, { map: grama, roughness: 1 }), 0, 0, 0).rotation.x = -Math.PI / 2;
     const pedra = mat(0x8b9097, { roughness: 0.92 });
-    malha(g, new T.CylinderGeometry(1.15, 1.25, 0.04, 36), mat(0x4b5057, { roughness: 0.95 }), 0, 0.02, 0);   // a laje em que o robô fica
+    if (!campanha) malha(g, new T.CylinderGeometry(1.15, 1.25, 0.04, 36), mat(0x4b5057, { roughness: 0.95 }), 0, 0.02, 0);   // a laje em que o robô fica
     const casca = mat(0x2a211b, { roughness: 1 });
     const fincar = (raio, angulo) => { const p = new T.Group(); p.position.set(-Math.sin(angulo) * raio, 0, -Math.cos(angulo) * raio); p.rotation.y = angulo; g.add(p); return p; };
-    if (campanha) cercarCampo(g);               // (desafio 9: o campo é cercado, e as pedras, as árvores e as lápides são as de cada missão: ver prepararCampanha)
-    else for (let k = 0; k < 8; k++) {
+    if (!campanha) for (let k = 0; k < 8; k++) {
       const meio = (k + 0.5) * GIRO;             // (o meio do vão entre dois lados)
       const lapide = fincar(6.5 + sorte() * 5.5, meio + (sorte() - 0.5) * 0.2);
       malha(lapide, caixaSuave(0.52, 0.9, 0.14, 0.05), pedra, 0, 0.44, 0).rotation.z = (sorte() - 0.5) * 0.16;
@@ -7416,6 +7424,7 @@
     obstaculos: 18,                             // quantas pedras, árvores e lápides há no campo
     // os níveis, de 1 a 10: quantos zumbis, a velocidade deles (m/s), a que distância veem o robô e a que distância ouvem um tiro (m)
     zumbis: [4, 6, 8, 10, 13, 16, 19, 22, 26, 30],
+    naCidade: [6, 8, 10, 12, 14, 17, 20, 23, 26, 30],   // (na missão 4, que tem um mapa maior: um terço deles está dentro das casas)
     veloz: [0.45, 0.55, 0.65, 0.8, 0.95, 1.1, 1.25, 1.4, 1.6, 1.8],
     visao: [6, 7, 8, 9, 10, 11, 12, 13, 14, 16],
     ouvido: [14, 15, 16, 18, 20, 22, 24, 26, 28, 30],   // (nunca menos que o alcance do tiro: o zumbi em que dá para atirar ouve o tiro)
@@ -7428,13 +7437,24 @@
     1: { nome: 'o gerador', historia: 'O gerador que dá luz ao abrigo parou. Atravesse o campo e chegue ao gerador para religá-lo.', feito: 'O gerador voltou a funcionar: o abrigo tem luz de novo.', faixa: 'A LUZ VOLTOU!' },
     2: { nome: 'o remédio', historia: 'Há um ferido no abrigo. Busque a caixa de remédios no posto médico, do outro lado do campo, e traga-a ao abrigo.', feito: 'A caixa de remédios chegou ao abrigo.', faixa: 'O REMÉDIO CHEGOU!' },
     3: { nome: 'a limpeza', historia: 'Um grupo de sobreviventes vai atravessar o campo para chegar ao abrigo. Derrube todos os zumbis antes.', feito: 'O campo está livre: não sobrou nenhum zumbi.', faixa: 'O CAMPO ESTÁ LIVRE!' },
+    4: { nome: 'a cidade', historia: 'O abrigo precisa de várias coisas da cidade zumbi: a lista de tarefas está na imagem. Faça todas, volte, entre no abrigo e feche a porta.', feito: 'As tarefas da cidade estão feitas, e a porta do abrigo está fechada.', faixa: 'O ABRIGO ESTÁ SALVO!' },
   };
+  // Desde a versão 21 das regras há construções em que se entra (o abrigo e, na missão 4, os três sobrados da cidade), com paredes,
+  // portas que abrem e fecham com o ESPACO e andar de cima; e o que barra o caminho barra também o tiro. As plantas e as contas
+  // disso moram em cidade-zumbi.js: campanha.planta e campanha.mundo. Uma gravação de antes é assistida como era: o abrigo maciço,
+  // encostado na cerca, e o tiro que atravessava tudo (campanha.mundo é null: ver tiqueDaCampanha).
+  let campoAntigo = false;
+  const ZUMBI_LARGO = 0.33, SUMIU = 240;        // o corpo de um zumbi, junto das paredes (m); e por quantos tiques (12 s) ele ainda procura o robô que não vê mais
   // (N: os números do nível; acaso: a sorte do campo; k: quantos tiques já foram; andar: a caminhada em curso, ou null; A: a frente do abrigo; B: a frente do gerador ou do posto; alvo: 'A', 'B' ou null — a qual dos dois é preciso chegar agora)
-  const campanha = REGRAS.missoes ? { m: 1, nivel: 1, N: null, acaso: null, grupo: null, obstaculos: [], zumbis: [], k: 0, andar: null, A: { x: 0, z: 0 }, B: { x: 0, z: -CAMPANHA.longe }, alvo: null, caixa: null, comCaixa: false, passos: 0, recorde: null, marcos: {} } : null;
+  const campanha = REGRAS.missoes ? { m: 1, nivel: 1, N: null, acaso: null, grupo: null, obstaculos: [], zumbis: [], k: 0, andar: null, A: { x: 0, z: 0 }, B: { x: 0, z: -CAMPANHA.longe }, alvo: null, caixa: null, comCaixa: false, passos: 0, recorde: null, marcos: {}, lim: { x: CAMPANHA.x, z1: CAMPANHA.z1, z2: CAMPANHA.z2 }, planta: null, mundo: null, obra: null, tarefas: [], cerca: null } : null;
   let limiteDaConta = () => Infinity;           // (assistindo a uma gravação: a hora do próximo acontecimento gravado: ver o fim do arquivo)
-  const noCampo = (x, z) => Math.abs(x) <= CAMPANHA.x + 1e-9 && z >= CAMPANHA.z1 - 1e-9 && z <= CAMPANHA.z2 + 1e-9;
+  const noCampo = (x, z) => { const l = campanha.lim; return Math.abs(x) <= l.x + 1e-9 && z >= l.z1 - 1e-9 && z <= l.z2 + 1e-9; };
   const vivosDaCampanha = () => campanha.zumbis.filter(q => q.morreu === null);
   const ateORobo = q => Math.hypot(q.x - estado.x, q.z - estado.z);
+  // A distância que conta para encostar no robô e para avisar dele: um zumbi atrás de uma parede, ou em outro andar, não está perto.
+  const pertoDoRobo = q => !campanha.mundo || campanha.mundo.veem(q, estado) ? ateORobo(q) : Infinity;
+  const faltam = () => campanha.tarefas.filter(t => !t.feita);
+  const dentroDoAbrigo = o => { const c = campanha.planta && campanha.planta.dentro(o.x, o.z); return !!c && c.tipo === 'abrigo'; };
   const relogioDaCampanha = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const tempoDaCampanha = () => zumbi.comeco === null ? 0 : Math.round((zumbi.fim !== null ? zumbi.fim : hora()) - zumbi.comeco);
   const resumoDaCampanha = () => ({ m: campanha.m, nivel: campanha.nivel, cumprida: estado.ganhou === true, tempo: tempoDaCampanha(), mortos: zumbi.mortos, tiros: zumbi.tiros, passos: campanha.passos });
@@ -7446,6 +7466,7 @@
   // O que falta fazer, em duas partes: a ordem e a conta (a distância até o lugar, ou quantos zumbis restam).
   function objetivoDaCampanha() {
     const c = campanha, alvo = c.alvo ? c[c.alvo] : null, falta = alvo ? `${Math.round(Math.hypot(estado.x - alvo.x, estado.z - alvo.z))} m` : '';
+    if (c.m === 4) return faltam().length ? ['faça as tarefas', `${c.tarefas.length - faltam().length} de ${c.tarefas.length}`] : dentroDoAbrigo(estado) ? ['feche a porta do abrigo', ''] : ['volte ao abrigo', falta];
     return c.m === 3 ? ['derrube todos os zumbis', `restam ${vivosDaCampanha().length}`] : c.m === 2 ? (c.comCaixa ? ['leve os remédios ao abrigo', falta] : ['busque os remédios no posto médico', falta]) : ['religue o gerador', falta];
   }
   // O que quem assiste lê no campo de quem joga, na página (a iA não vê).
@@ -7453,7 +7474,7 @@
     const c = campanha, z = zumbi, vivos = vivosDaCampanha(), vindo = vivos.filter(q => q.caca).length, ouvindo = vivos.filter(q => !q.caca && q.ouviu).length, r = c.recorde;
     const t = z.fim !== null ? z.fim : hora(), recarregando = z.pronta !== null && t < z.pronta, balas = z.pronta !== null && !recarregando ? ZUMBI.pente : z.balas;
     return `missão ${c.m} (${MISSOES[c.m].nome}) · nível ${c.nivel} · `
-      + (z.fim !== null ? `${estado.ganhou ? 'cumprida' : 'um zumbi encostou: falhou'} em ${relogioDaCampanha(z.fim - z.comeco)}` : z.comeco === null ? 'esperando o primeiro botão' : `${objetivoDaCampanha().join(': ')} · ${relogioDaCampanha(t - z.comeco)}`)
+      + (z.fim !== null ? `${estado.ganhou ? 'cumprida' : 'um zumbi encostou: falhou'} em ${relogioDaCampanha(z.fim - z.comeco)}` : z.comeco === null ? 'esperando o primeiro botão' : `${objetivoDaCampanha().filter(Boolean).join(': ')} · ${relogioDaCampanha(t - z.comeco)}`)
       + ` · ${z.mortos} ${z.mortos === 1 ? 'derrubado' : 'derrubados'} · ${z.tiros} ${z.tiros === 1 ? 'tiro' : 'tiros'}` + (recarregando ? ' · recarregando' : ` · ${balas} ${balas === 1 ? 'bala' : 'balas'}`)
       + (z.fim === null ? ` · ${vivos.length} no campo, ${vindo} vindo` + (ouvindo ? `, ${ouvindo} indo ao barulho` : '') : '') + (r ? ` · recorde: nível ${r.nivel} (${r.nome})` : '');
   };
@@ -7474,7 +7495,7 @@
     pai.add(arvore);
   }
   function cercarCampo(g) {
-    const madeira = mat(0x5a4735, { roughness: 1 }), X = CAMPANHA.x + 0.6, z1 = CAMPANHA.z1 - 0.6, z2 = CAMPANHA.z2 + 0.6, mourao = new T.CylinderGeometry(0.06, 0.07, 1.25, 7);
+    const L = campanha.lim, madeira = mat(0x5a4735, { roughness: 1 }), X = L.x + 0.6, z1 = L.z1 - 0.6, z2 = L.z2 + 0.6, mourao = new T.CylinderGeometry(0.06, 0.07, 1.25, 7);
     for (let i = 0; i <= 28; i++) for (const lado of [-X, X]) malha(g, mourao, madeira, lado, 0.62, z1 + (z2 - z1) * i / 28);
     for (let i = 1; i < 14; i++) for (const ponta of [z1, z2]) malha(g, mourao, madeira, -X + 2 * X * i / 14, 0.62, ponta);
     for (const y of [0.5, 1.0]) {
@@ -7515,7 +7536,7 @@
   // O abrigo dos sobreviventes, atrás de onde o robô começa: uma casamata de concreto, com a porta virada para o campo, sacos de areia
   // e uma antena. Com luz, as frestas e a lâmpada da porta ficam acesas; sem luz (a missão do gerador, até ele voltar), não.
   const Z_DO_ABRIGO = 4.1;
-  function criarAbrigo(pai) {
+  function criarAbrigo(pai) {                    // (o maciço, das gravações de antes da versão 21: o de agora é de cidade-zumbi.js)
     if (realista) return realista.abrigo(pai, Z_DO_ABRIGO);
     const g = new T.Group(), ferro = mat(0x2f353c, { roughness: 0.6, metalness: 0.4 }), saco = mat(0x8a7a55, { roughness: 1 }), bolsa = caixaSuave(0.7, 0.26, 0.38, 0.1);
     const fresta = mat(0x1a1f25, { roughness: 0.4, emissive: 0xffc46b, emissiveIntensity: 0 }), placa = placaEscrita('ABRIGO', 512, 128, '#e8eef2'), bulbo = luminoso({ color: 0x3a3f46 });
@@ -7582,7 +7603,8 @@
     const c = campanha, z = zumbi;
     c.m = MISSOES[Number(m)] ? Number(m) : 1;
     c.nivel = Math.min(CAMPANHA.zumbis.length, Math.max(1, Math.round(Number(nivel)) || 1));
-    c.N = { zumbis: CAMPANHA.zumbis[c.nivel - 1], veloz: CAMPANHA.veloz[c.nivel - 1], visao: CAMPANHA.visao[c.nivel - 1], ouvido: CAMPANHA.ouvido[c.nivel - 1] };
+    const cidade = c.m === 4;
+    c.N = { zumbis: (cidade ? CAMPANHA.naCidade : CAMPANHA.zumbis)[c.nivel - 1], veloz: CAMPANHA.veloz[c.nivel - 1], visao: CAMPANHA.visao[c.nivel - 1], ouvido: CAMPANHA.ouvido[c.nivel - 1] };
     c.acaso = aleatorio((Math.imul(z.sorte + 1, 0x9e3779b1) ^ Math.imul(c.m * 31 + c.nivel, 0x85ebca6b)) >>> 0);
     // o que havia de outra missão sai
     for (const q of c.zumbis) if (q.corpo) { q.corpo.grupo.visible = false; corposLivres.push(q.corpo); q.corpo = null; }
@@ -7592,14 +7614,26 @@
     if (realista) realista.limpar();
     c.grupo = new T.Group();
     salas[1].grupo.add(c.grupo);
-    Object.assign(c, { obstaculos: [], zumbis: [], k: 0, andar: null, caixa: null, comCaixa: false, passos: 0, marcos: {}, abrigo: null, gerador: null, posto: null });
+    Object.assign(c, { obstaculos: [], zumbis: [], k: 0, andar: null, caixa: null, comCaixa: false, passos: 0, marcos: {}, abrigo: null, gerador: null, posto: null, planta: null, mundo: null, obra: null, tarefas: [] });
+    c.lim = { x: CAMPANHA.x, z1: CAMPANHA.z1, z2: CAMPANHA.z2 };
+    if (!campoAntigo) {                         // o abrigo em que se entra e, na missão 4, a cidade
+      const P = c.planta = window.cidadeZumbi.planta(c.m, c.nivel);
+      c.lim = { x: P.X, z1: P.z1, z2: P.z2 };
+      c.tarefas = P.tarefas;
+      c.mundo = window.cidadeZumbi.mundo(P);
+    }
     Object.assign(z, { mortos: 0, tiros: 0, comeco: null, fim: null, novidades: [], tiro: null, mapa: null, balas: ZUMBI.pente, pronta: null, giro: null });
-    Object.assign(estado, { x: REGRAS.inicio.x || 0, z: REGRAS.inicio.z, rumo: REGRAS.inicio.rumo, ganhou: false, perdeu: false });
+    Object.assign(estado, { x: REGRAS.inicio.x || 0, z: REGRAS.inicio.z, rumo: REGRAS.inicio.rumo, piso: 0, ganhou: false, perdeu: false });
     fimDosZumbis.malha.visible = false;
     c.B = { x: Math.round((c.acaso() * 2 - 1) * 9), z: -CAMPANHA.longe };   // (o gerador, ou o posto, não fica sempre bem em frente do abrigo)
     // os obstáculos: longe do abrigo e do lugar da missão, e com espaço para passar entre um e outro
     const TIPOS = [['pedra', 0.9, 1.4], ['pedra', 0.6, 0.9], ['árvore', 0.3, 0.38], ['lápide', 0.4, 0.45]];   // o nome, e o raio (do menor ao maior)
-    for (let tentativas = 0; c.obstaculos.length < CAMPANHA.obstaculos && tentativas < 800; tentativas++) {
+    for (let tentativas = 0; cidade && c.obstaculos.length < 22 && tentativas < 1200; tentativas++) {   // (na cidade: árvores e pedras, nos terrenos entre as casas, longe das portas e do que há para fazer)
+      const tipo = TIPOS[1 + Math.floor(c.acaso() * 2)], r = tipo[1] + c.acaso() * (tipo[2] - tipo[1]), x = (c.acaso() * 2 - 1) * (c.lim.x - 1.2), zz = c.lim.z1 + 1.5 + c.acaso() * (c.lim.z2 - c.lim.z1 - 3), giro = c.acaso() * 6.28, alto = c.acaso();
+      if (Math.abs(x) < 6 + r || c.planta.ocupado(x, zz, r + 1.1) || c.mundo.barra(x, zz, r + 1, 0) || c.tarefas.some(q => Math.hypot(x - q.x, zz - q.z) < r + 2.6) || c.obstaculos.some(o => Math.hypot(x - o.x, zz - o.z) < r + o.r + 1.6)) continue;
+      c.obstaculos.push({ nome: tipo[0], x, z: zz, r, giro, alto });
+    }
+    for (let tentativas = 0; !cidade && c.obstaculos.length < CAMPANHA.obstaculos && tentativas < 800; tentativas++) {
       const tipo = TIPOS[Math.floor(c.acaso() * TIPOS.length)], r = tipo[1] + c.acaso() * (tipo[2] - tipo[1]);
       const x = (c.acaso() * 2 - 1) * (CAMPANHA.x - 1.5), zz = CAMPANHA.z1 + 2 + c.acaso() * (CAMPANHA.z2 - CAMPANHA.z1 - 4), giro = c.acaso() * 6.28, alto = c.acaso();
       if (Math.hypot(x - c.A.x, zz - c.A.z) < r + 3 || (zz > 1 && Math.abs(x) < 5.8) || Math.hypot(x - c.B.x, zz - c.B.z) < r + 5) continue;   // (nem onde o robô começa ou aonde tem de chegar, nem em cima do abrigo, do gerador ou do posto)
@@ -7607,21 +7641,26 @@
       c.obstaculos.push({ nome: tipo[0], x, z: zz, r, giro, alto });
     }
     // as construções da história também barram o caminho (do robô e dos zumbis): cada uma, uma fileira de rodas no chão
-    for (const x of [-2.25, -0.75, 0.75, 2.25]) c.obstaculos.push({ nome: 'abrigo', x, z: Z_DO_ABRIGO, r: 1.75, predio: true });
+    if (!c.mundo) for (const x of [-2.25, -0.75, 0.75, 2.25]) c.obstaculos.push({ nome: 'abrigo', x, z: Z_DO_ABRIGO, r: 1.75, predio: true });
     if (c.m === 1) c.obstaculos.push({ nome: 'gerador', x: c.B.x, z: c.B.z - 2.7, r: 1.2, predio: true });
     if (c.m === 2) for (const x of [-0.8, 0.8]) c.obstaculos.push({ nome: 'posto', x: c.B.x + x, z: c.B.z - 3.1, r: 1.35, predio: true });
+    if (c.mundo) {                              // (no mundo com paredes, as pedras, as árvores, o gerador e o posto entram na mesma lista das paredes: a das coisas que barram)
+      for (const o of c.obstaculos) c.mundo.blocos.push({ nome: COM_ARTIGO[o.nome] || o.nome, cx: o.x, cz: o.z, r: o.r, parede: o.nome === 'posto' });
+      c.mundo.marcarLivres();
+    }
     // os zumbis: longe de onde o robô começa (mais do que eles veem), fora dos obstáculos e uns longe dos outros
     const longeDeA = Math.max(9, c.N.visao + 3.5);
-    for (let tentativas = 0; c.zumbis.length < c.N.zumbis && tentativas < 4000; tentativas++) {
+    if (cidade) porNaCidade(longeDeA);
+    else for (let tentativas = 0; c.zumbis.length < c.N.zumbis && tentativas < 4000; tentativas++) {
       const x = (c.acaso() * 2 - 1) * (CAMPANHA.x - 1), zz = CAMPANHA.z1 + 1 + c.acaso() * (CAMPANHA.z2 - CAMPANHA.z1 - 2), rumo = c.acaso() * 6.28, pausa = Math.floor(c.acaso() * 60);
       if (Math.hypot(x - c.A.x, zz - c.A.z) < longeDeA || (c.m !== 3 && Math.hypot(x - c.B.x, zz - c.B.z) < 3.5)) continue;
-      if (c.obstaculos.some(o => Math.hypot(x - o.x, zz - o.z) < o.r + 0.7) || c.zumbis.some(q => Math.hypot(x - q.x, zz - q.z) < 2.5)) continue;
-      c.zumbis.push({ k: c.zumbis.length, x, z: zz, rumo, caca: false, furia: false, casa: { x, z: zz }, destino: null, pausa, morreu: null, corpo: null, passo: rumo });
+      if (c.obstaculos.some(o => Math.hypot(x - o.x, zz - o.z) < o.r + 0.7) || c.zumbis.some(q => Math.hypot(x - q.x, zz - q.z) < 2.5) || (c.mundo && (c.planta.ocupado(x, zz, 0.7) || zz > CAMPANHA.z2))) continue;
+      c.zumbis.push({ k: c.zumbis.length, x, z: zz, piso: 0, rumo, caca: false, furia: false, casa: { x, z: zz }, destino: null, pausa, morreu: null, corpo: null, passo: rumo });
     }
     // o desenho: as pedras, as árvores e as lápides, cada uma com o seu bloco no chão; os marcos e a caixa
     const pedra = mat(0x767c84, { roughness: 0.95, flatShading: true }), laje = mat(0x8b9097, { roughness: 0.92 }), bola = new T.IcosahedronGeometry(1, 0), tampo = caixaSuave(0.52, 0.9, 0.14, 0.05);
     c.obstaculos.forEach((o, i) => {
-      blocos.push({ nome: o.nome, cx: o.x, cz: o.z, r: o.r, x1: o.x - o.r, x2: o.x + o.r, z1: o.z - o.r, z2: o.z + o.r, doCampo: true });
+      if (!c.mundo) blocos.push({ nome: o.nome, cx: o.x, cz: o.z, r: o.r, x1: o.x - o.r, x2: o.x + o.r, z1: o.z - o.r, z2: o.z + o.r, doCampo: true });
       if (o.predio) return;                     // (o desenho das construções vem logo abaixo)
       if (realista) return realista.obstaculo(c.grupo, o, i);
       if (o.nome === 'pedra') {
@@ -7632,8 +7671,10 @@
       else malha(c.grupo, tampo, laje, o.x, 0.44, o.z).rotation.set(0, o.giro, (o.alto - 0.5) * 0.16);
     });
     c.marcos.A = criarMarco(c.A.x, c.A.z);
-    if (c.m !== 3) c.marcos.B = criarMarco(c.B.x, c.B.z);
-    c.abrigo = criarAbrigo(c.grupo);
+    if (c.m < 3) c.marcos.B = criarMarco(c.B.x, c.B.z);
+    if (realista) realista.cercar(c.grupo); else cercarCampo(c.grupo);
+    if (c.planta) c.obra = window.cidadeZumbi.erguer(c.planta, c.grupo, realista ? realista.kit : kitSimples());
+    c.abrigo = c.obra || criarAbrigo(c.grupo);
     c.abrigo.acender(c.m !== 1);                // (na missão do gerador o abrigo está sem luz, até o gerador voltar a funcionar)
     if (c.m === 1) c.gerador = criarGerador(c.grupo, c.B.x, c.B.z - 2.7);
     if (c.m === 2) {                            // o posto médico e, na frente dele, a caixa de remédios: branca, com a cruz vermelha
@@ -7648,12 +7689,30 @@
       c.grupo.add(c.caixa);
     }
     if (realista) realista.plantarNaMissao(c.grupo); else fazSombra(c.grupo);   // (o capim; e lá cada peça já diz se faz sombra)
-    c.alvo = c.m === 3 ? null : 'B';
+    c.alvo = c.m >= 3 ? null : 'B';
     acenderMarcos();
     REGRAS.mensagem = linhas[0] = `Missão ${c.m}, nível ${c.nivel}: ${MISSOES[c.m].nome}. ${MISSOES[c.m].historia} Nenhum zumbi pode encostar em você.`;
     elMensagem.textContent = REGRAS.mensagem;
-    radar.chave = ordem.chave = pente.chave = null;
+    radar.chave = ordem.chave = pente.chave = lista.chave = dica.chave = null;
   }
+  // Os zumbis da cidade: um terço dentro das casas (longe da porta e da escada), e os outros na rua e nos terrenos.
+  function porNaCidade(longeDeA) {
+    const c = campanha, casas = c.planta.casas.filter(q => q.tipo !== 'abrigo'), dentro = Math.round(c.N.zumbis / 3);
+    for (let tentativas = 0; c.zumbis.length < c.N.zumbis && tentativas < 6000; tentativas++) {
+      const casa = c.zumbis.length < dentro ? casas[c.zumbis.length % casas.length] : null, rumo = c.acaso() * 6.28, pausa = Math.floor(c.acaso() * 60), a = c.acaso() * 2 - 1, b = c.acaso() * 2 - 1, piso = casa && c.acaso() < 0.5 ? 1 : 0;
+      const o = casa ? casa.em.ponto(a * 4.4, b * 3.9) : { x: a * (c.lim.x - 1), z: c.lim.z1 + 1 + (b + 1) / 2 * (-c.lim.z1 - 1) };
+      if (c.mundo.barra(o.x, o.z, 0.5, piso) || c.mundo.naEscada(o.x, o.z) || c.zumbis.some(q => q.piso === piso && Math.hypot(o.x - q.x, o.z - q.z) < 2)) continue;
+      if (casa ? c.planta.portas.some(p => Math.hypot(o.x - p.x, o.z - p.z) < (piso ? 0 : 3.2)) : Math.hypot(o.x - c.A.x, o.z - c.A.z) < longeDeA || c.planta.ocupado(o.x, o.z, 0.7)) continue;
+      c.zumbis.push({ k: c.zumbis.length, x: o.x, z: o.z, piso, rumo, caca: false, furia: false, casa: { x: o.x, z: o.z }, destino: null, pausa, morreu: null, corpo: null, passo: rumo });
+    }
+  }
+  // O que cidade-zumbi.js usa para desenhar as construções, no visual simples (no realista, quem entrega isto é zumbis.js).
+  let kitDeBlocos = null;
+  const kitSimples = () => kitDeBlocos || (kitDeBlocos = {
+    material: (nome, cor, o) => mat(cor, Object.assign({ roughness: 0.92 }, o)), luminoso,
+    letreiro: (texto, l, a) => placaEscrita(texto, l, a, '#e8eef2'),
+    halo: () => null, simples: true, acende: 1,
+  });
   // Recomeça em outra missão ou em outro nível (as teclas , . - e +, que são da página: ver "teclado").
   function trocarMissao(dm, dn) {
     const p = new URLSearchParams(location.search), m = Math.min(Object.keys(MISSOES).length, Math.max(1, campanha.m + dm)), n = Math.min(CAMPANHA.zumbis.length, Math.max(1, campanha.nivel + dn));
@@ -7677,7 +7736,59 @@
     q.destino = q.ouviu = null;
     if (!depressa && zumbi.fim === null) som.efeito('gemido', q, 30);
   }
+  // Um tique com paredes, portas e andares (desde a versão 21 das regras). O zumbi só vê o robô se nenhuma parede ou porta fechada
+  // estiver no meio; atrás dele, ou do barulho, anda direto se o caminho está livre e, se não está, dá a volta pelas passagens e
+  // pela escada (ver rumoAte, em cidade-zumbi.js). Não abre portas. O que perde o robô de vista por 12 segundos desiste.
+  function tiqueNoMundo(T) {
+    const c = campanha, N = c.N, M = c.mundo, L = c.lim, dt = CAMPANHA.tique / 1000;
+    passoDoRobo(T);
+    if (zumbi.fim !== null) return;
+    const vivos = vivosDaCampanha();
+    const mover = (q, x, z, giro) => {
+      const p = M.empurrar({ x, z }, ZUMBI_LARGO, q.piso, giro);
+      p.x = limitar(p.x, L.x); p.z = Math.min(L.z2, Math.max(L.z1, p.z));
+      const piso = M.muda(q.x, q.z, q.piso, p.x, p.z);
+      if (piso === null || (Math.hypot(p.x - q.x, p.z - q.z) > 0.12 && M.raio(q.x, q.z, p.x, p.z, q.piso, b => b.parede === true))) return 0;
+      const andou = Math.hypot(p.x - q.x, p.z - q.z);
+      q.x = p.x; q.z = p.z; q.piso = piso;
+      return andou;
+    };
+    for (const q of vivos) {
+      const d = ateORobo(q), ve = d <= N.visao * CAMPANHA.some && M.veem(q, estado);
+      if (!q.caca && ve && d <= N.visao) despertar(q);
+      q.sumido = ve ? 0 : (q.sumido || 0) + 1;
+      if (q.caca && !q.furia && (d > N.visao * CAMPANHA.some || q.sumido > SUMIU)) Object.assign(q, { caca: false, casa: { x: q.x, z: q.z }, destino: null, pausa: 30 });
+      let ax, az, v = N.veloz;
+      if (q.caca || q.ouviu) {
+        const vai = q.caca ? estado : q.ouviu;
+        if (!q.caca && ((q.piso === vai.piso && Math.hypot(vai.x - q.x, vai.z - q.z) < 0.8) || --q.ouviu.prazo < 0)) { Object.assign(q, { ouviu: null, casa: { x: q.x, z: q.z }, destino: null, pausa: 40 }); continue; }
+        const r = M.rumoAte(q, vai) || vai;
+        ax = r.x; az = r.z;
+      } else {
+        if (q.pausa > 0) { q.pausa--; continue; }
+        if (!q.destino) {
+          const giro = c.acaso() * 2 * Math.PI, raio = 1.5 + c.acaso() * 3.5;
+          q.destino = { x: limitar(q.casa.x + Math.cos(giro) * raio, L.x - 0.6), z: Math.min(L.z2 - 0.6, Math.max(L.z1 + 0.6, q.casa.z + Math.sin(giro) * raio)), prazo: 400 };
+          const bate = M.raio(q.x, q.z, q.destino.x, q.destino.z, q.piso, null, ZUMBI_LARGO);   // (à toa, vai só até onde nada barra)
+          if (bate) { const f = Math.max(0, bate.d - 0.1) / (Math.hypot(q.destino.x - q.x, q.destino.z - q.z) || 1); q.destino.x = q.x + (q.destino.x - q.x) * f; q.destino.z = q.z + (q.destino.z - q.z) * f; }
+        }
+        ax = q.destino.x; az = q.destino.z; v = Math.max(0.2, N.veloz * CAMPANHA.vaga);
+        if (Math.hypot(ax - q.x, az - q.z) < 0.25 || --q.destino.prazo < 0) { q.destino = null; q.pausa = 20 + Math.floor(c.acaso() * 70); continue; }
+      }
+      const ex = ax - q.x, ez = az - q.z, e = Math.hypot(ex, ez) || 1, anda = Math.min(v * dt, e);
+      q.passo += mover(q, q.x + ex / e * anda, q.z + ez / e * anda, (q.k % 2 ? 1 : -1) * anda * 0.6) * 3.3;
+      q.rumo = Math.atan2(-ex, -ez);
+    }
+    for (let i = 0; i < vivos.length; i++) for (let j = i + 1; j < vivos.length; j++) {   // não se amontoam
+      const a = vivos[i], b = vivos[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (a.piso !== b.piso || d >= 0.7 || d < 1e-6) continue;
+      const f = Math.min(0.05, (0.7 - d) / 2) / d;
+      mover(a, a.x - dx * f, a.z - dz * f, 0); mover(b, b.x + dx * f, b.z + dz * f, 0);
+    }
+    if (vivos.some(q => pertoDoRobo(q) <= CAMPANHA.toque)) acabarCampanha(T, false);
+  }
   function tiqueDaCampanha(T) {
+    if (campanha.mundo) return tiqueNoMundo(T);
     const c = campanha, N = c.N, dt = CAMPANHA.tique / 1000;
     passoDoRobo(T);
     if (zumbi.fim !== null) return;
@@ -7726,9 +7837,10 @@
   const COM_ARTIGO = { pedra: 'uma pedra', 'árvore': 'uma árvore', 'lápide': 'uma lápide', abrigo: 'o abrigo', gerador: 'o gerador', posto: 'o posto médico' };
   function comecarPasso(a, t) {
     const g = (estado.rumo + a.lado) * GIRO, nx = estado.x - Math.sin(g) * PASSO, nz = estado.z - Math.cos(g) * PASSO;
-    const movel = noCampo(nx, nz) ? noMovel(nx, nz, RAIO_ROBO) : null;
+    const M = campanha.mundo, piso = M ? M.muda(estado.x, estado.z, estado.piso, nx, nz) : 0;
+    const movel = !noCampo(nx, nz) ? null : !M ? noMovel(nx, nz, RAIO_ROBO) : piso === null ? { nome: 'o corrimão da escada' } : M.barra(nx, nz, RAIO_ROBO, piso);
     if (movel || !noCampo(nx, nz)) { a.barra = movel ? COM_ARTIGO[movel.nome] || movel.nome : 'a cerca'; return false; }
-    Object.assign(a, { de: { x: estado.x, z: estado.z }, para: { x: nx, z: nz }, inicio: t, fim: t + prazoDoZumbi(CAMPANHA.passo) });
+    Object.assign(a, { de: { x: estado.x, z: estado.z }, para: { x: nx, z: nz, piso }, inicio: t, fim: t + prazoDoZumbi(CAMPANHA.passo) });
     return true;
   }
   const tantosPassos = n => `${n} ${n === 1 ? 'passo' : 'passos'}`;
@@ -7741,7 +7853,7 @@
     if (z.fim !== null) return resposta(`mover ${direcao}`, false, 'o jogo acabou');
     limparRecados();
     if (c.andar || virandoAte(t) !== null) { notar({ tipo: 'roboOcupado' }); return resposta(`mover ${direcao}`, false, c.andar ? 'o robô ainda está andando' : 'o robô ainda está virando'); }
-    const a = { lado, pedidos: passosPedidos(texto), feitos: 0, barra: '', perto: new Set(vivosDaCampanha().filter(q => ateORobo(q) < CAMPANHA.alerta).map(q => q.k)) };   // (perto: os zumbis que já estavam a menos de 4 m: por causa deles a caminhada não para)
+    const a = { lado, pedidos: passosPedidos(texto), feitos: 0, barra: '', perto: new Set(vivosDaCampanha().filter(q => pertoDoRobo(q) < CAMPANHA.alerta).map(q => q.k)) };   // (perto: os zumbis que já estavam a menos de 4 m: por causa deles a caminhada não para)
     if (!comecarPasso(a, t)) { notar({ tipo: 'passoBarrado', barra: a.barra }); return resposta(`mover ${direcao}`, false, `bloqueado: ${a.barra} no caminho`); }
     c.andar = a;
     return resposta(`mover ${direcao}`, true, a.pedidos > 1 ? `andando ${a.pedidos} passos` : 'andando');
@@ -7751,15 +7863,17 @@
     const c = campanha;
     while (c.andar && T >= c.andar.fim) {
       const a = c.andar, alvo = c.alvo ? c[c.alvo] : null, fim = motivo => { c.andar = null; if (motivo) notar(Object.assign({ passos: tantosPassos(a.feitos), pedidos: a.pedidos }, motivo)); };
-      estado.x = a.para.x; estado.z = a.para.z;
+      estado.x = a.para.x; estado.z = a.para.z; estado.piso = a.para.piso;
       a.feitos++; c.passos++;
-      if (alvo && Math.hypot(estado.x - alvo.x, estado.z - alvo.z) <= CAMPANHA.chegada) {   // chegou ao lugar
+      const achado = faltam().find(q => q.jeito === 'pega' && q.piso === estado.piso && Math.hypot(estado.x - q.x, estado.z - q.z) <= CAMPANHA.chegada && !c.mundo.raio(estado.x, estado.z, q.x, q.z, q.piso, b => b.parede === true));
+      if (achado) { fim(null); cumprirTarefa(achado, `O robô andou ${tantosPassos(a.feitos)}. `); return; }
+      if (alvo && c.m !== 4 && Math.hypot(estado.x - alvo.x, estado.z - alvo.z) <= CAMPANHA.chegada) {   // chegou ao lugar
         if (c.m === 2 && !c.comCaixa) { pegarCaixa(); fim({ tipo: 'pegouCaixa' }); return; }
         fim(null);
         acabarCampanha(T, true);
         return;
       }
-      const novo = vivosDaCampanha().filter(q => !a.perto.has(q.k) && ateORobo(q) < CAMPANHA.alerta).sort((p, q) => ateORobo(p) - ateORobo(q))[0];
+      const novo = vivosDaCampanha().filter(q => !a.perto.has(q.k) && pertoDoRobo(q) < CAMPANHA.alerta).sort((p, q) => ateORobo(p) - ateORobo(q))[0];
       if (novo) return fim({ tipo: a.feitos < a.pedidos ? 'andouAlerta' : 'andouPerto', perto: emMetros(ateORobo(novo)) });
       if (a.feitos >= a.pedidos) return fim({ tipo: 'andou' });
       if (!comecarPasso(a, a.fim)) return fim({ tipo: 'andouBarrado', barra: a.barra });
@@ -7796,14 +7910,78 @@
     acenderMarcos();
     if (!depressa) { som.efeito('pegar', estado); som.efeito('alarme', estado, 60); }
   }
-  // O zumbi que o tiro acerta agora: o mais próximo que está na mira (até 22,5° para cada lado) e ao alcance.
-  function naMira() {
+  // O que o ESPACO faz no lugar de atirar: com o robô de frente para uma porta, a até um passo largo dela, abre ou fecha a porta;
+  // de frente para uma coisa da lista de tarefas (o rádio, o quadro de luz, a sirene...), usa a coisa. No vão da porta, ou com um
+  // zumbi no vão, o ESPACO atira. Devolve { porta } ou { tarefa }, ou null: é para atirar.
+  function naFrenteDoRobo() {
+    const c = campanha, M = c.mundo;
+    if (!M || zumbi.fim !== null) return null;
+    const a = estado.rumo * GIRO, fx = -Math.sin(a), fz = -Math.cos(a), DE_FRENTE = Math.SQRT1_2 - 1e-6;
+    for (const p of c.planta.portas) {
+      if (estado.piso !== p.piso) continue;
+      const n = p.eixo === 'x' ? estado.z - p.z : estado.x - p.x, l = p.eixo === 'x' ? estado.x - p.x : estado.z - p.z, f = p.eixo === 'x' ? fz : fx;
+      if (Math.abs(l) > 0.95 || Math.abs(n) > 1.6 || Math.abs(n) < RAIO_ROBO + 0.08 || -Math.sign(n) * f < DE_FRENTE) continue;
+      if (p.aberta && vivosDaCampanha().some(q => q.piso === p.piso && Math.hypot(Math.max(p.bloco.x1 - q.x, 0, q.x - p.bloco.x2), Math.max(p.bloco.z1 - q.z, 0, q.z - p.bloco.z2)) < ZUMBI_LARGO + 0.02)) continue;
+      return { porta: p };
+    }
+    for (const t of faltam()) {
+      const dx = t.x - estado.x, dz = t.z - estado.z, d = Math.hypot(dx, dz) || 1;
+      if (t.jeito !== 'usa' || t.piso !== estado.piso || d > 1.9 || (dx * fx + dz * fz) / d < DE_FRENTE || M.raio(estado.x, estado.z, t.x, t.z, t.piso, b => b.parede === true)) continue;
+      return { tarefa: t };
+    }
+    return null;
+  }
+  function mexerNaPorta(p) {
+    const c = campanha;
+    p.aberta = p.bloco.solto = !p.aberta;
+    c.mundo.marcarLivres();
+    if (!depressa) som.efeito(p.aberta ? 'abrir' : 'fechar', p);
+    let mais = '';
+    if (!p.aberta && p.id === 'abrigo' && c.m === 4 && !faltam().length && dentroDoAbrigo(estado)) {
+      if (!vivosDaCampanha().some(dentroDoAbrigo)) { resposta('porta', true, 'fechou a porta do abrigo'); return acabarCampanha(hora(), true, true); }
+      mais = ' Mas há um zumbi aqui dentro: derrube-o.';
+    }
+    notar({ tipo: 'porta', texto: `O robô ${p.aberta ? 'abriu' : 'fechou'} ${p.nome}.${mais}` });
+    resposta('porta', true, `${p.aberta ? 'abriu' : 'fechou'} ${p.nome}`);
+  }
+  // Uma tarefa da missão 4 foi feita. A ordem é livre; feitas todas, falta voltar ao abrigo, entrar e fechar a porta.
+  function cumprirTarefa(t, antes) {
+    const c = campanha;
+    t.feita = true;
+    c.obra.feita(t);
+    if (t.id === 'sirene') for (const q of vivosDaCampanha()) if (!q.caca) Object.assign(q, { ouviu: { x: t.frente.x, z: t.frente.z, piso: 0, prazo: 3600 }, destino: null, pausa: 0 });
+    const resta = faltam();
+    if (!resta.length) { c.alvo = 'A'; acenderMarcos(); }
+    notar({ tipo: 'tarefaDaCidade', antes: antes || '', feito: t.feito, resta: resta.length ? `${resta.length === 1 ? 'Falta 1 tarefa' : `Faltam ${resta.length} tarefas`}: ${resta.map(q => `${q.nome} (${q.onde})`).join('; ')}.` : 'Todas as tarefas estão feitas: volte ao abrigo, entre e feche a porta.' });
+    if (!depressa) { som.efeito(t.jeito === 'pega' ? 'pegar' : 'ligar', estado); if (t.id === 'sirene') som.efeito('alarme', estado, 60); else som.efeito('tarefa', estado); }
+  }
+  // Nada entre o robô e o zumbi? O que barra o caminho barra o tiro: árvore, pedra, parede, porta fechada, móvel. Vale se ao menos
+  // um lado do corpo do zumbi estiver à vista. Devolve null, se o tiro passa, ou o que está no meio: { d, bloco }.
+  function noMeioDoTiro(q) {
+    const M = campanha.mundo;
+    if (!M) return null;
+    if (M.alturas(q, estado) >= 1.6) return { d: 0, bloco: { nome: 'o piso' } };
+    const dx = q.x - estado.x, dz = q.z - estado.z, d = Math.hypot(dx, dz) || 1, barra = b => b.nome !== 'o corrimão da escada';
+    let meio = null;
+    for (const lado of [0, 0.2, -0.2]) {
+      const x = q.x - dz / d * lado, z = q.z + dx / d * lado;
+      const bate = M.raio(estado.x, estado.z, x, z, estado.piso, barra) || (q.piso !== estado.piso ? M.raio(estado.x, estado.z, x, z, q.piso, barra) : null);
+      if (!bate) return null;
+      meio = meio || bate;
+    }
+    return meio;
+  }
+  // O zumbi que o tiro acerta agora: o mais próximo que está na mira (até 22,5° para cada lado), ao alcance e sem nada no meio.
+  // (tapado: os que estão na mira e ao alcance, mas atrás de alguma coisa, vão para esta lista.)
+  function naMira(tapados) {
     const a = estado.rumo * GIRO, fx = -Math.sin(a), fz = -Math.cos(a), minimo = Math.cos(CAMPANHA.cone) - 1e-9;
     let melhor = null, menor = Infinity;
     for (const q of campanha.zumbis) {
       if (q.morreu !== null) continue;
       const dx = q.x - estado.x, dz = q.z - estado.z, d = Math.hypot(dx, dz);
       if (d > CAMPANHA.alcance || d >= menor || (d > 1e-6 && (dx * fx + dz * fz) / d < minimo)) continue;
+      const meio = noMeioDoTiro(q);
+      if (meio) { if (tapados && meio.d > 0) tapados.push({ q, d, meio }); continue; }
       melhor = q; menor = d;
     }
     return melhor;
@@ -7816,23 +7994,42 @@
     limparRecados();
     if (c.andar) { notar({ tipo: 'roboOcupado' }); return resposta('gatilho', false, 'o robô ainda está andando'); }
     if (virandoAte(t) !== null) { notar({ tipo: 'tiroVirando' }); return resposta('gatilho', false, 'o robô ainda está virando'); }
+    const frente = naFrenteDoRobo();
+    if (frente && frente.porta) return mexerNaPorta(frente.porta);
+    if (frente) { cumprirTarefa(frente.tarefa, ''); return resposta('usar', true, frente.tarefa.nome); }
     if (z.pronta !== null) { notar({ tipo: 'tiroRecarregando', falta: emSegundos(z.pronta - t) }); return resposta('gatilho', false, 'a arma está recarregando'); }
     if (z.balas < 1) { notar({ tipo: 'tiroSemBala' }); return resposta('gatilho', false, 'a arma está sem balas'); }
     z.balas--;
     z.tiros++;
-    const alvo = naMira(), a = estado.rumo * GIRO, longe = CAMPANHA.alcance + 16;
+    const tapados = [], alvo = naMira(tapados), a = estado.rumo * GIRO, longe = CAMPANHA.alcance + 16;
     z.tiro = { lado: mod8(estado.rumo), ox: estado.x, oz: estado.z, ax: alvo ? alvo.x : estado.x - Math.sin(a) * longe, az: alvo ? alvo.z : estado.z - Math.cos(a) * longe, acertou: alvo ? { x: alvo.x, z: alvo.z } : null, visto: depressa ? -1e9 : performance.now() };
+    // O tiro que não acertou zumbi para na primeira coisa que encontra: a que tapa o zumbi que estava na mira ou, se não havia nenhum, a que está bem na frente.
+    let bateu = null;
+    if (c.mundo) {
+      const chao = (x, zz, p) => c.mundo.altura(x, zz, p), tapado = tapados.sort((p, q) => p.d - q.d)[0];
+      Object.assign(z.tiro, { chao: chao(estado.x, estado.z, estado.piso), achao: alvo ? chao(alvo.x, alvo.z, alvo.piso) : chao(estado.x, estado.z, estado.piso) });
+      if (!alvo) {
+        const g = tapado ? Math.atan2(tapado.q.x - estado.x, tapado.q.z - estado.z) : Math.atan2(-Math.sin(a), -Math.cos(a));
+        bateu = tapado ? tapado.meio : c.mundo.raio(estado.x, estado.z, estado.x + Math.sin(g) * CAMPANHA.alcance, estado.z + Math.cos(g) * CAMPANHA.alcance, estado.piso, b => b.nome !== 'o corrimão da escada');
+        if (bateu) Object.assign(z.tiro, { ax: estado.x + Math.sin(g) * bateu.d, az: estado.z + Math.cos(g) * bateu.d, bateu: true });
+        if (bateu) bateu = { nome: bateu.bloco.nome, tapa: !!tapado };
+      }
+    }
     // O barulho: o zumbi que está perto o bastante para ouvir (e ainda não vinha atrás do robô) vai até o lugar de onde veio o
     // tiro. Ele não sabe onde o robô está: se o robô sair dali, o zumbi chega, não acha ninguém e fica por lá; se, no caminho
     // ou lá, o robô estiver à vista, aí sim ele passa a persegui-lo (ver tiqueDaCampanha).
     let ouviram = 0;
     for (const q of vivosDaCampanha()) {
       if (q === alvo || q.caca || ateORobo(q) > c.N.ouvido) continue;
-      Object.assign(q, { ouviu: { x: estado.x, z: estado.z, prazo: 1200 }, destino: null, pausa: 0 });
+      Object.assign(q, { ouviu: { x: estado.x, z: estado.z, piso: estado.piso, prazo: 1200 }, destino: null, pausa: 0 });
       ouviram++;
       if (!depressa) som.efeito('gemido', q, 30);
     }
     const barulho = ouviram === 0 ? 'Nenhum zumbi ouviu o tiro.' : ouviram === 1 ? 'Um zumbi ouviu o tiro e está indo para o lugar do barulho.' : `${ouviram} zumbis ouviram o tiro e estão indo para o lugar do barulho.`;
+    if (!alvo && bateu) {
+      notar({ tipo: 'tiroBarrado', bateu: bateu.nome, tapa: bateu.tapa ? ' O zumbi que estava na mira está atrás disso.' : '', balas: z.balas, barulho });
+      return resposta('atirar', false, `o tiro bateu em: ${bateu.nome}`);
+    }
     if (!alvo) {
       notar({ tipo: 'tiroSemAlvo', alcance: CAMPANHA.alcance, balas: z.balas, barulho });
       return resposta('atirar', false, 'o tiro não acertou nada');
@@ -7855,6 +8052,7 @@
       : c.nivel < CAMPANHA.zumbis.length ? `Para subir a dificuldade, chame comecar com o desafio 9, a missão ${c.m} e o nível ${c.nivel + 1}.` : 'Este é o nível mais difícil desta missão.';
     const recorde = !cumprida || !r ? '' : c.nivel > r.nivel ? `Novo recorde da missão! O anterior era o nível ${r.nivel}.` : `O recorde da missão é o nível ${r.nivel}.`;
     notar({ tipo: cumprida ? 'missaoCumprida' : 'missaoFalhou', feito: MISSOES[c.m].feito, missao: c.m, nivel: c.nivel, tempo: relogioDaCampanha(T - z.comeco), mortos: z.mortos, tiros: z.tiros, recorde, depois });
+    if (c.obra && !cumprida) c.obra.fim();
     if (cumprida && c.m === 1) { c.gerador.ligar(true); c.abrigo.acender(true); }   // (a missão do gerador: a luz volta, lá e no abrigo)
     if (gravando && !noBotao) gravando.anotar('fim', { t: T }, true);   // (o fim que vem de um botão — o último tiro da limpeza — a gravação refaz com o botão)
     desenharFimDaCampanha();
@@ -7869,13 +8067,13 @@
       if (caindo >= 1 || caindo < 0) { if (q.corpo) { q.corpo.grupo.visible = false; corposLivres.push(q.corpo); q.corpo = null; } continue; }
       const corpo = q.corpo || (q.corpo = corpoDeZumbi(q.k));
       if (q.vx === undefined || k >= 1) { q.vx = q.x; q.vz = q.z; } else { q.vx += (q.x - q.vx) * segue; q.vz += (q.z - q.vz) * segue; }
-      corpo.grupo.position.set(q.vx, 0.035 * Math.abs(Math.sin(q.passo)), q.vz);
+      corpo.grupo.position.set(q.vx, 0.035 * Math.abs(Math.sin(q.passo)) + (c.mundo ? c.mundo.altura(q.vx, q.vz, q.piso) : 0), q.vz);
       if (realista) {                           // (quem anda à toa vai devagar; a pressa sai de quanto ele andou desde o último desenho)
         const ms = agora - (q.vistoEm || agora), andou = Math.max(0, q.passo - (q.passoVisto === undefined ? q.passo : q.passoVisto)) / 3.3;
         if (ms > 0) q.pressa = (q.pressa || 0) + (Math.min(6, andou / ms * 1000) - (q.pressa || 0)) * Math.min(1, ms / 350);
         q.vistoEm = agora; q.passoVisto = q.passo;
         corpo.grupo.rotation.y += Math.atan2(Math.sin(q.rumo - corpo.grupo.rotation.y), Math.cos(q.rumo - corpo.grupo.rotation.y)) * (k >= 1 ? 1 : Math.min(1, k * 0.6));   // (vira aos poucos, sem dar um tranco)
-        posar(corpo, q.morreu, agora, { passo: q.passo, v: q.pressa || 0, d: ateORobo(q), caca: q.caca });
+        posar(corpo, q.morreu, agora, { passo: q.passo, v: q.pressa || 0, d: pertoDoRobo(q) === Infinity ? Math.max(6, ateORobo(q)) : ateORobo(q), caca: q.caca, chao: c.mundo ? c.mundo.altura(q.vx, q.vz, q.piso) : 0 });
       } else {
       corpo.grupo.rotation.set(1.5 * Math.min(1, caindo * 1.6), q.rumo, 0);
       corpo.grupo.scale.setScalar(ZUMBI.porte * (caindo > 0.7 ? Math.max(0.02, (1 - caindo) / 0.3) : 1));
@@ -7887,7 +8085,7 @@
       }
       if (q.morreu !== null) continue;
       // para quem assiste ouvir: as pisadas de quem vem atrás do robô, e um rosnado quando chega perto
-      const pisadas = Math.floor(q.passo / Math.PI), d = ateORobo(q), faixa = d <= 2.6 ? 2 : d <= 6 ? 1 : 0;
+      const pisadas = Math.floor(q.passo / Math.PI), d = pertoDoRobo(q), faixa = d <= 2.6 ? 2 : d <= 6 ? 1 : 0;
       if (q.caca && q.pisadas !== undefined && pisadas > q.pisadas && !calado && d < 20) som.efeito('pisada', q, 24);
       if (q.caca && q.rosnou !== undefined && faixa > q.rosnou && !calado) som.efeito('rosnado', q, 30);
       q.pisadas = pisadas; q.rosnou = faixa;
@@ -7938,10 +8136,58 @@
     g.textAlign = 'left'; g.font = 'bold 50px Arial, sans-serif'; g.fillStyle = '#9fe6ff';
     g.fillText(`MISSÃO ${c.m} · NÍVEL ${c.nivel}`, 30, A / 2 + 3, X1 - 56);
     g.textAlign = 'center'; g.font = 'bold 54px Arial, sans-serif'; g.fillStyle = '#ffffff';
-    g.fillText(`${oQue.toUpperCase()}: ${conta}`, (X1 + X2) / 2, A / 2 + 3, X2 - X1 - 44);
+    g.fillText(oQue.toUpperCase() + (conta ? ': ' + conta : ''), (X1 + X2) / 2, A / 2 + 3, X2 - X1 - 44);
     g.textAlign = 'right';
     g.fillText(`☠ ${z.mortos}`, L - 30, A / 2 + 3, L - X2 - 56);
     ordem.textura.needsUpdate = true;
+  }
+  // A lista das tarefas da missão 4: cada uma com o número que ela tem no mapa, onde fica e a que distância está. A feita fica riscada, sem o resto.
+  const telaDaImagem = (l, a) => {
+    const q = { canvas: document.createElement('canvas'), chave: null };
+    q.canvas.width = l; q.canvas.height = a;
+    q.textura = new T.CanvasTexture(q.canvas); q.textura.colorSpace = T.SRGBColorSpace;
+    q.malha = new T.Mesh(new T.PlaneGeometry(1, 1), luminoso({ map: q.textura, transparent: true, depthTest: false, depthWrite: false }));
+    q.malha.renderOrder = 999; q.malha.layers.set(2); q.malha.visible = false;
+    camera.add(q.malha);
+    return q;
+  };
+  const lista = telaDaImagem(860, 640), dica = telaDaImagem(1000, 92);
+  const doOnde = t => `${t.onde.replace('casa do ', '').replace('andar de cima', 'em cima')}`;
+  function desenharLista() {
+    const c = campanha, chave = c.tarefas.map(t => t.feita ? 'x' : t.id + Math.round(ateORobo(t))).join('|') + (c.alvo || '');
+    lista.malha.visible = c.tarefas.length > 0 && zumbi.fim === null;
+    if (!lista.malha.visible || chave === lista.chave) return;
+    lista.chave = chave;
+    const g = lista.canvas.getContext('2d'), L = 860, ALTO = 51, A = ALTO * (c.tarefas.length + (c.alvo ? 1 : 0)) + 22;
+    g.clearRect(0, 0, L, 640);
+    g.beginPath(); if (g.roundRect) g.roundRect(3, 3, L - 6, A - 6, 20); else g.rect(3, 3, L - 6, A - 6);
+    g.fillStyle = 'rgba(8, 14, 20, 0.78)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(170, 232, 255, 0.7)'; g.stroke();
+    g.textBaseline = 'middle';
+    c.tarefas.forEach((t, i) => {
+      const y = 12 + ALTO * (i + 0.5);
+      g.beginPath(); g.arc(38, y, 20, 0, Math.PI * 2); g.fillStyle = t.feita ? 'rgba(120, 140, 130, 0.6)' : '#34e36a'; g.fill();
+      g.font = 'bold 29px Arial, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#06210f'; g.fillText(t.feita ? '✓' : String(t.n), 38, y + 2, 34);
+      g.textAlign = 'left'; g.font = 'bold 35px Arial, sans-serif'; g.fillStyle = t.feita ? 'rgba(190, 205, 200, 0.6)' : '#ffffff';
+      g.fillText(t.curto, 70, y + 2, 300);
+      if (t.feita) { g.fillRect(70, y, Math.min(300, g.measureText(t.curto).width), 3); return; }
+      g.textAlign = 'right'; g.font = '32px Arial, sans-serif'; g.fillStyle = '#bfe9ff';
+      g.fillText(`${doOnde(t)} · ${Math.round(ateORobo(t))} m`, L - 24, y + 2, L - 24 - 385);
+    });
+    if (c.alvo) { g.textAlign = 'center'; g.font = 'bold 34px Arial, sans-serif'; g.fillStyle = '#8dffb4'; g.fillText('ENTRE NO ABRIGO E FECHE A PORTA', L / 2, 12 + ALTO * (c.tarefas.length + 0.5), L - 40); }
+    lista.textura.needsUpdate = true;
+  }
+  // O que o ESPACO faz agora, quando não é atirar.
+  function desenharDica() {
+    const c = campanha, f = c.andar || virandoAte(hora()) !== null ? null : naFrenteDoRobo(), texto = !f ? '' : f.porta ? `ESPACO: ${f.porta.aberta ? 'FECHAR' : 'ABRIR'} A PORTA` : `ESPACO: ${f.tarefa.nome.toUpperCase()}`;
+    dica.malha.visible = !!texto;
+    if (!texto || texto === dica.chave) return;
+    dica.chave = texto;
+    const g = dica.canvas.getContext('2d'), L = 1000, A = 92;
+    g.clearRect(0, 0, L, A);
+    g.beginPath(); if (g.roundRect) g.roundRect(3, 3, L - 6, A - 6, 22); else g.rect(3, 3, L - 6, A - 6);
+    g.fillStyle = 'rgba(14, 74, 40, 0.92)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#8dffb4'; g.stroke();
+    g.fillStyle = '#ffffff'; g.font = 'bold 50px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(texto, L / 2, A / 2 + 3, L - 40);
+    dica.textura.needsUpdate = true;
   }
   // O mapa das missões, no canto de baixo, à esquerda, da imagem: o campo visto de cima, 20 m em volta do
   // robô, que é a seta do meio e está sempre olhando para cima. O leque claro é onde o tiro acerta.
@@ -7951,14 +8197,16 @@
   // O disco verde é o lugar aonde é preciso chegar (com uma casa, um raio ou uma cruz: o abrigo, o
   // gerador ou o posto médico): fora do mapa, fica na beirada.
   function desenharMapaDaCampanha() {
-    const c = campanha, z = zumbi, L = 512, M = L / 2, R = 214, E = R / CAMPANHA.mapa;   // (E: pontos do desenho por metro)
+    const c = campanha, z = zumbi, aqui = z.fim !== null ? estado : posicaoNaHora(hora()), casa = c.planta && c.planta.dentro(aqui.x, aqui.z), METROS = casa ? 10 : CAMPANHA.mapa, L = 512, M = L / 2, R = 214, E = R / METROS;   // (dentro de uma construção o mapa chega mais perto: 10 m)
+    const piso = estado.piso || 0;   // (E: pontos do desenho por metro)
     radar.malha.visible = true;
     const t = z.fim !== null ? z.fim : hora(), a = rumoNaHora(t) * GIRO, p = z.fim !== null ? estado : posicaoNaHora(t), sn = Math.sin(a), cs = Math.cos(a);
     const por = (x, zz) => { const dx = x - p.x, dz = zz - p.z; return { x: M + (dx * cs - dz * sn) * E, y: M + (dx * sn + dz * cs) * E, d: Math.hypot(dx, dz) }; };   // do campo para o desenho: o robô no meio, e a frente dele para cima
     const mira = z.fim === null ? naMira() : null, ponto = c.alvo ? c[c.alvo] : null, o = ponto ? por(ponto.x, ponto.z) : null;
+    const lugares = c.tarefas.filter(t => !t.feita).map(t => ({ t, ...por(t.x, t.z) }));
     const COR = q => q.caca ? '#ff3226' : q.ouviu ? '#c77dff' : '#ffa22e';   // vermelho: vem atrás do robô; roxo: ouviu um tiro e vai para o lugar do barulho; laranja: não percebeu nada
-    z.mapa = vivosDaCampanha().map(q => { const m = por(q.x, q.z); return { k: q.k, x: Math.round(m.x), y: Math.round(m.y), d: Math.round(m.d * 10) / 10, caca: q.caca, ouviu: !!q.ouviu, mira: q === mira }; });
-    const chave = [Math.round(a * 300), Math.round(p.x * E), Math.round(p.z * E), c.alvo, c.luz, z.mapa.map(q => `${q.x},${q.y},${q.caca ? 2 : q.ouviu ? 1 : 0}${q.mira ? 1 : 0}`).join(';')].join('|');
+    z.mapa = vivosDaCampanha().map(q => { const m = por(q.x, q.z); return { k: q.k, piso: q.piso || 0, x: Math.round(m.x), y: Math.round(m.y), d: Math.round(m.d * 10) / 10, caca: q.caca, ouviu: !!q.ouviu, mira: q === mira }; });
+    const chave = [Math.round(a * 300), Math.round(p.x * E), Math.round(p.z * E), c.alvo, METROS, piso, c.planta ? c.planta.portas.map(p => p.aberta ? 1 : 0).join('') : '', lugares.length, z.mapa.map(q => `${q.piso}${q.x},${q.y},${q.caca ? 2 : q.ouviu ? 1 : 0}${q.mira ? 1 : 0}`).join(';')].join('|');
     if (chave === radar.chave) return;
     radar.chave = chave;
     const g = radar.canvas.getContext('2d'), CLARO = 'rgba(170, 232, 255, ';
@@ -7971,22 +8219,23 @@
     g.save();
     g.beginPath(); g.arc(M, M, R, 0, Math.PI * 2); g.clip();               // (o que é do campo não passa dos 20 m)
     g.lineWidth = 2; g.strokeStyle = CLARO + '0.28)';
-    for (const metros of [5, 10, 15]) { g.beginPath(); g.arc(M, M, metros * E, 0, Math.PI * 2); g.stroke(); }
+    for (const metros of casa ? [2.5, 5, 7.5] : [5, 10, 15]) { g.beginPath(); g.arc(M, M, metros * E, 0, Math.PI * 2); g.stroke(); }
     g.beginPath(); g.moveTo(M, M); g.arc(M, M, CAMPANHA.alcance * E, -Math.PI / 2 - CAMPANHA.cone, -Math.PI / 2 + CAMPANHA.cone); g.closePath();   // o leque do tiro
     g.fillStyle = 'rgba(255, 255, 255, 0.14)'; g.fill();
     g.lineWidth = 3; g.strokeStyle = 'rgba(255, 255, 255, 0.62)'; g.stroke();
-    const X = CAMPANHA.x + 0.6;                                             // a cerca
+    const X = c.lim.x + 0.6;                                             // a cerca
     g.beginPath();
-    [[-X, CAMPANHA.z1 - 0.6], [X, CAMPANHA.z1 - 0.6], [X, CAMPANHA.z2 + 0.6], [-X, CAMPANHA.z2 + 0.6]].map(([x, zz]) => por(x, zz)).forEach((q, i) => { if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+    [[-X, c.lim.z1 - 0.6], [X, c.lim.z1 - 0.6], [X, c.lim.z2 + 0.6], [-X, c.lim.z2 + 0.6]].map(([x, zz]) => por(x, zz)).forEach((q, i) => { if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
     g.closePath();
     g.lineWidth = 5; g.strokeStyle = 'rgba(236, 216, 168, 0.9)'; g.stroke();
     g.fillStyle = 'rgba(152, 162, 174, 0.92)';                              // os obstáculos
-    for (const ob of c.obstaculos) { const q = por(ob.x, ob.z); if (q.d > CAMPANHA.mapa + ob.r) continue; g.beginPath(); g.arc(q.x, q.y, Math.max(6, ob.r * E), 0, Math.PI * 2); g.fill(); }
+    for (const ob of c.obstaculos) { const q = por(ob.x, ob.z); if (q.d > METROS + ob.r) continue; g.beginPath(); g.arc(q.x, q.y, Math.max(6, ob.r * E), 0, Math.PI * 2); g.fill(); }
+    if (c.planta) desenharPlanta(g, por, E, METROS, casa, piso);
     g.restore();
     g.lineWidth = 3; g.strokeStyle = CLARO + '0.6)';                        // o aro dos 20 m
     g.beginPath(); g.arc(M, M, R, 0, Math.PI * 2); g.stroke();
     if (o) {                                                                // o lugar aonde é preciso chegar: um disco verde com o desenho dele
-      const q = o.d <= CAMPANHA.mapa - 1.2 ? o : naBeira(o, R - 2), x = q.x, y = q.y;
+      const q = o.d <= METROS - 1.2 ? o : naBeira(o, R - 2), x = q.x, y = q.y;
       g.beginPath(); g.arc(x, y, 23, 0, Math.PI * 2);
       g.fillStyle = '#34e36a'; g.fill();
       g.lineWidth = 4; g.strokeStyle = '#06210f'; g.stroke();
@@ -7997,8 +8246,15 @@
       else { g.rect(x - 4, y - 13, 8, 26); g.rect(x - 13, y - 4, 26, 8); }                                                                                                                              // o posto médico: uma cruz
       g.closePath(); g.fill();
     }
+    for (const q of [...lugares].reverse()) {                               // as tarefas da missão 4: discos verdes, com o número da lista (e uma seta, se é em outro andar)
+      const b = q.d <= METROS - 0.9 ? q : naBeira(q, R - 4), outro = q.t.piso !== piso;
+      g.beginPath(); g.arc(b.x, b.y, 21, 0, Math.PI * 2);
+      g.fillStyle = outro ? '#1f7f44' : '#34e36a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#06210f'; g.stroke();
+      g.fillStyle = outro ? '#ffffff' : '#06210f'; g.font = 'bold 27px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(q.t.n + (outro ? q.t.piso > piso ? '↑' : '↓' : ''), b.x, b.y + 2, 38);
+    }
     for (const q of z.mapa) {                                               // os zumbis que estão fora do mapa: uma bolinha na beirada
-      if (q.d <= CAMPANHA.mapa) continue;
+      if (q.d <= METROS) continue;
       const b = naBeira(q, R + 10);
       g.beginPath(); g.arc(b.x, b.y, 8, 0, Math.PI * 2);
       g.fillStyle = COR(q); g.fill();
@@ -8007,15 +8263,42 @@
     g.beginPath(); g.moveTo(M, M - 25); g.lineTo(M + 17, M + 19); g.lineTo(M, M + 9); g.lineTo(M - 17, M + 19); g.closePath();   // o robô: uma seta para cima
     g.fillStyle = '#ffffff'; g.fill();
     for (const q of [...z.mapa].sort((u, v) => v.d - u.d)) {                // os zumbis do mapa (o mais próximo por cima)
-      if (q.d > CAMPANHA.mapa) continue;
+      if (q.d > METROS) continue;
+      if (q.piso !== piso) { g.beginPath(); g.arc(q.x, q.y, 10, 0, Math.PI * 2); g.fillStyle = 'rgba(8, 14, 20, 0.8)'; g.fill(); g.lineWidth = 5; g.strokeStyle = COR(q); g.stroke(); continue; }   // (em outro andar: só um aro)
       g.beginPath(); g.arc(q.x, q.y, 15, 0, Math.PI * 2);
       g.fillStyle = COR(q); g.fill();
       g.lineWidth = q.mira ? 6 : 4; g.strokeStyle = q.mira ? '#ffe14a' : q.caca ? '#ffffff' : 'rgba(0, 0, 0, 0.75)'; g.stroke();
     }
     g.font = 'bold 34px Arial, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'alphabetic';   // o tamanho do mapa, no canto
-    g.lineWidth = 7; g.strokeStyle = 'rgba(0, 0, 0, 0.8)'; g.strokeText(`${CAMPANHA.mapa} m`, L - 4, L - 8);
-    g.fillStyle = '#ffffff'; g.fillText(`${CAMPANHA.mapa} m`, L - 4, L - 8);
+    g.lineWidth = 7; g.strokeStyle = 'rgba(0, 0, 0, 0.8)'; g.strokeText(`${METROS} m`, L - 4, L - 8);
+    g.fillStyle = '#ffffff'; g.fillText(`${METROS} m`, L - 4, L - 8);
     radar.textura.needsUpdate = true;
+  }
+  // As construções, no mapa: as paredes do andar em que o robô está, as portas (laranja: fechada; só o batente: aberta), a escada e o nome da casa.
+  function desenharPlanta(g, por, E, metros, casa, piso) {
+    const c = campanha, poligono = b => { [[b.x1, b.z1], [b.x2, b.z1], [b.x2, b.z2], [b.x1, b.z2]].map(([x, z]) => por(x, z)).forEach((q, i) => { if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); };
+    const perto = b => { const q = por((b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2); return q.d < metros + 0.7 * Math.hypot(b.x2 - b.x1, b.z2 - b.z1); };
+    const cores = { chao: 'rgba(120, 140, 160, 0.20)', movel: 'rgba(152, 162, 174, 0.55)', parede: 'rgba(226, 234, 242, 0.95)' };
+    for (const q of c.planta.casas) { const l = q.tipo === 'abrigo' ? [3.5, 2.8] : [4.95, 4.45]; g.beginPath(); poligono(q.em.area(-l[0], l[0], -l[1], l[1])); g.fillStyle = cores.chao; g.fill(); }
+    for (const qual of ['movel', 'parede']) {
+      g.beginPath();
+      for (const b of c.mundo.blocos) if (!b.r && !b.porta && (b.piso === undefined || b.piso === piso) && (qual === 'parede') === (b.parede === true) && perto(b)) poligono(b);
+      g.fillStyle = cores[qual]; g.fill();
+    }
+    for (const e of c.planta.escadas) {           // a escada: degraus, e uma seta para o lado que sobe
+      if (!perto(e)) continue;
+      g.lineWidth = 2; g.strokeStyle = 'rgba(255, 226, 140, 0.95)'; g.beginPath();
+      for (let i = 0; i <= 8; i++) { const f = i / 8, [p, q] = e.eixo === 'x' ? [por(e.x1 + (e.x2 - e.x1) * f, e.z1 + 0.15), por(e.x1 + (e.x2 - e.x1) * f, e.z2 - 0.15)] : [por(e.x1 + 0.15, e.z1 + (e.z2 - e.z1) * f), por(e.x2 - 0.15, e.z1 + (e.z2 - e.z1) * f)]; g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
+      g.stroke();
+    }
+    for (const p of c.planta.portas) {
+      if (p.piso !== piso || !perto(p.bloco)) continue;
+      const d = window.cidadeZumbi.VAO / 2, [a, b] = p.eixo === 'x' ? [por(p.x - d, p.z), por(p.x + d, p.z)] : [por(p.x, p.z - d), por(p.x, p.z + d)];
+      g.strokeStyle = '#ffa733'; g.lineWidth = p.aberta ? 3 : 8; g.setLineDash(p.aberta ? [4, 7] : []);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]);
+    }
+    g.font = 'bold 22px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const q of c.planta.casas) if (q !== casa) { const m = por(q.em.cx, q.em.cz); if (m.d > metros + 2) continue; g.lineWidth = 5; g.strokeStyle = 'rgba(8, 14, 20, 0.9)'; g.strokeText(q.tipo.toUpperCase(), m.x, m.y); g.fillStyle = '#ffffff'; g.fillText(q.tipo.toUpperCase(), m.x, m.y); }
   }
   // A faixa do fim, no meio da imagem: a missão cumprida (verde) ou o zumbi que pegou o robô (vermelha), e as contas.
   function desenharFimDaCampanha() {
@@ -8106,7 +8389,7 @@
   const quemJoga = { quem: 0, nome: '', modelo: '' }, contagem = { botoes: 0, imagens: 0, vitoria: null };   // (vitoria: as contas na hora em que o jogo foi vencido, para o pódio da lista de replays)
   // A versão das regras que mudam o que um botão faz, para a gravação antiga continuar igual
   // quando é assistida. 2: entre alvos do mesmo tipo, vale o mais central na imagem (ver ordemAntiga).
-  const VERSAO_DAS_REGRAS = 20;                 // (20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
+  const VERSAO_DAS_REGRAS = 21;                 // (21: nas missões (desafio 9), entra-se no abrigo, a porta abre e fecha com o ESPACO, dá para passar por trás dele e o que barra o caminho barra o tiro e a vista: ver campoAntigo; 20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
   const gravando = !ASSISTINDO && GRAVACAO
     ? GRAVACAO.gravar(COLETIVO ? 'V' : DESAFIO, () => ({ versao: VERSAO_DAS_REGRAS, nome: COLETIVO ? 'coletivo' : quemJoga.nome, modelo: COLETIVO ? `${participantes.size} robôs, ${entregas} pedidos` : quemJoga.modelo, botoes: contagem.botoes, imagens: contagem.imagens, ganhou: estado.ganhou, alertas: contagem.alertas || undefined,   // (alertas: quantas vezes alguém pediu um arquivo do jogo sem ser a página, durante a partida: ver anotarAlerta)
       vitoria: contagem.vitoria || undefined, perdeu: estado.perdeu || undefined, assar: REGRAS.vila ? [ASSAR.pronto, ASSAR.queima] : undefined, nivel: quebra ? quebra.n - 2 : undefined, sorte: COLETIVO ? sorte : quebra ? quebra.sorte : zumbi ? zumbi.sorte : undefined, pressa: zumbi && zumbi.pressa !== 1 ? zumbi.pressa : undefined,   // (sorte: o sorteio do começo, no coletivo: ver sortear; no quebra-cabeça, a partida: ver embaralharQuebra)
@@ -8756,6 +9039,7 @@
     if (x < VOO.x1 || x > VOO.x2 || z < VOO.z1 || z > VOO.z2) return false;
     if (estado.dirigindo) return true;
     const m = ATRAS.folga;
+    if (campanha && campanha.mundo) return !campanha.mundo.barra(x, z, 0.14, campanha.mundo.pisoDe(x, z, estado.piso)) && (!campanha.planta.dentro(visual.x, visual.z) || !!campanha.planta.dentro(x, z));   // (dentro de casa, a câmera fica dentro de casa)
     if (blocos.some(b => b.r ? Math.hypot(x - b.cx, z - b.cz) < b.r + 0.12 : x > b.x1 - 0.12 && x < b.x2 + 0.12 && z > b.z1 - 0.12 && z < b.z2 + 0.12)) return false;
     if (REGRAS.zumbis || REGRAS.espaco) return true;   // (o campo é aberto: só as coisas dele barram)
     if (REGRAS.vila) return Object.values(areas).some(a => cabeNoLugar(a, x, z, m)) || portasDaVila.some(p => p.aberta && noVaoDe(p, x, z));
@@ -8773,6 +9057,7 @@
   const juntoDoRobo = (x, z) => REGRAS.zumbis || !!REGRAS.espaco || !!estado.dirigindo || (REGRAS.vila ? !!areas[estado.sala] && cabeNoLugar(areas[estado.sala], x, z, ATRAS.folga - 0.01)
     : Math.abs(x - centro(estado.sala)) <= SALA.L / 2 - ATRAS.folga + 0.01);
   const sobTeto = (x, z) => {
+    if (campanha && campanha.planta && campanha.planta.dentro(visual.x, visual.z)) return true;
     if (REGRAS.zumbis || REGRAS.espaco || estado.dirigindo) return false;
     if (!REGRAS.vila) return true;
     const a = Object.values(areas).find(q => cabeNoLugar(q, x, z, 0));
@@ -8793,7 +9078,7 @@
     const tx = visual.x + Math.sin(g) * d, tz = visual.z + Math.cos(g) * d;
     const apertada = entre((0.85 * longe - d) / (0.65 * longe), 0, 1);   // 0: a câmera afastada à vontade; 1: encostada no robô, olhando de cima
     let ty = chao + (noCarro ? ATRAS.altoNoCarro : ATRAS.alto) + ATRAS.sobe * vista.zoom + ATRAS.deCima * apertada;
-    if (sobTeto(tx, tz)) ty = Math.min(ty, SALA.A - 0.15);
+    if (sobTeto(tx, tz)) ty = Math.min(ty, campanha ? chao + 2.3 : SALA.A - 0.15);
     if (!juntoDoRobo(tx, tz)) ty = Math.min(ty, chao + ALTURA_PORTA - 0.25);   // (espiando por uma porta: abaixo da verga dela)
     ty = entre(ty, VOO.y1, VOO.y2);
     const k = !vista.posta || dt === Infinity || Math.hypot(tx - vista.x, tz - vista.z) > ATRAS.salto ? 1 : 1 - Math.exp(-dt * ATRAS.pressa);   // (longe demais — a gravação pulou —, vai de uma vez)
@@ -9108,6 +9393,7 @@
       if (zumbi) sortearZumbis(Number(gravada.resumo.sorte), Number(gravada.resumo.pressa));                            // ...de que lado vinha cada zumbi, e com que pressa...
       if (campanha) {                                                                                                  // ...a missão e o nível daquela partida, com o campo dela; e a conta, que não passa da hora do próximo acontecimento gravado (ver "as missões")...
         const g = gravada.resumo.missao && typeof gravada.resumo.missao === 'object' ? gravada.resumo.missao : {};
+        campoAntigo = !(Number(gravada.resumo.versao) >= 21);                                                          // ...o abrigo, que era maciço e ficava encostado na cerca, e o tiro, que atravessava tudo...
         prepararCampanha(g.m, g.nivel);
         limiteDaConta = () => fita.i < fita.eventos.length ? Number(fita.eventos[fita.i].t) || 0 : campanha.andar ? Infinity : horaDoTique(campanha.k);   // (depois do último acontecimento — a partida que ficou sem terminar — o robô acaba a caminhada em que estava, e a conta para ali)
       }

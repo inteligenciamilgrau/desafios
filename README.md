@@ -12,7 +12,7 @@ O jogo tem nove desafios. Os três primeiros começam no mesmo quarto; os três 
 - **Desafio 6:** a mesma cidade, da casa azul.
 - **Desafio 7:** um quebra-cabeça numa parede, em três níveis (3 x 3, 4 x 4 e 5 x 5). A iA escolhe cada peça, gira e põe no quadro; no fim o jogo dá uma pontuação de 0 a 100. Veja [Desafio 7](#desafio-7-o-quebra-cabeça).
 - **Desafio 8:** os zumbis. O robô fica parado no meio de um campo, de noite, e os zumbis vêm de longe, de todos os lados, cada um mais depressa que o anterior. Nenhum pode encostar nele: a iA só vira, atira e recarrega a arma, em tempo real, com um mapa na imagem que mostra onde eles estão. O jogo conta quantos ela derruba, e há um recorde. Veja [Desafio 8](#desafio-8-os-zumbis).
-- **Desafio 9:** as missões. O mesmo campo de zumbis, agora cercado e com o robô andando. É o apocalipse zumbi, e o robô é de um abrigo de sobreviventes. São três missões — atravessar o campo para religar o gerador que dá luz ao abrigo, buscar uma caixa de remédios no posto médico e trazê-la de volta, e derrubar todos os zumbis —, cada uma com dez níveis de dificuldade, que a iA escolhe ao começar e vai subindo. Veja [Desafio 9](#desafio-9-as-missões).
+- **Desafio 9:** as missões. O mesmo campo de zumbis, agora cercado e com o robô andando. É o apocalipse zumbi, e o robô é de um abrigo de sobreviventes. São quatro missões — atravessar o campo para religar o gerador que dá luz ao abrigo, buscar uma caixa de remédios no posto médico e trazê-la de volta, derrubar todos os zumbis e fazer uma lista de tarefas numa cidade abandonada, com três sobrados em que se entra —, cada uma com dez níveis de dificuldade, que a iA escolhe ao começar e vai subindo. Veja [Desafio 9](#desafio-9-as-missões).
 - **Desafio 10:** a missão à Lua, em três etapas de dez tarefas. Na primeira, o robô da vila monta um foguete na base de lançamento, com o guindaste da torre; na segunda, viaja até a Lua de dentro da nave, do lançamento ao pouso; na terceira, explora a Lua com um rover e volta para a vila. O foguete, a nave, o módulo lunar e o rover são inspirados nos da Apollo. Cada etapa é uma partida, que a iA escolhe ao começar. Veja [Desafio 10](#desafio-10-a-missão-à-lua).
 - **Vila coletiva (Desafio V):** a mesma cidade, com até quatro robôs ao mesmo tempo, cada um de uma iA. Eles entram e saem quando querem, sem o jogo recomeçar, e na praça há uma central de pedidos. Veja [Vila coletiva: várias iAs na mesma cidade](#vila-coletiva-várias-ias-na-mesma-cidade).
 
@@ -352,7 +352,7 @@ As respostas são sempre as mesmas, para não dar pista:
 | Desafios M e T, botão de jogo | `Rodada 12 encerrada. A sua jogada (W): andou. É a sua vez: rodada 13.` no lugar do `recebido`; se a jogada não deu certo, `…A sua jogada (W) NÃO valeu: bloqueado: linha da quadra…` |
 | qualquer botão depois de perder (Desafio M) | `Você perdeu.` |
 | `comecar` sem desafio, ou com um que não existe | `desafio inexistente` |
-| `comecar` com o desafio 9 e uma `missao` que não existe | `Missão inexistente: no desafio 9, o parâmetro missao vale 1 (travessia), 2 (resgate) ou 3 (limpeza).` |
+| `comecar` com o desafio 9 e uma `missao` que não existe | `Missão inexistente: no desafio 9, o parâmetro missao vale 1 (o gerador), 2 (o remédio), 3 (a limpeza) ou 4 (a cidade).` |
 | `comecar` com o desafio 9 e um `nivel` que não existe | `Nível inexistente: no desafio 9, o parâmetro nivel vai de 1 a 10.` |
 | `comecar` com o desafio 7 e um `nivel` que não existe | `Nível inexistente: no quebra-cabeça, o parâmetro nivel vai de 1 a 3.` |
 | `comecar` com o desafio 10 e uma `missao` que não existe | `Etapa inexistente: no desafio 10, o parâmetro missao vale 1 (a montagem), 2 (a viagem) ou 3 (a Lua).` |
@@ -483,6 +483,7 @@ Para usar outra porta: `iniciar-mcp.bat -Porta 8766`.
 | `casas-arte.js`, `cidade-arte.js` | As imagens e os corpos que os dois usam, embutidos em texto (3 MB e 14 MB). São arquivos gerados: o primeiro só é carregado nos Desafios 1 a 6 e na vila coletiva, e o segundo, nos Desafios 4 a 6 e na vila coletiva |
 | `zumbis.js` | O visual realista dos Desafios 8 e 9: os corpos e o andar dos zumbis, o campo, as luzes, a pistola, as construções e o acabamento da imagem. Não tem regra nenhuma: elas continuam em `jogo.js` |
 | `zumbis-arte.js` | As imagens e os corpos que o `zumbis.js` usa, embutidos em texto (9 MB). É um arquivo gerado; só é carregado nos Desafios 8 e 9 |
+| `cidade-zumbi.js` | As construções do Desafio 9 em que se entra: o abrigo e, na missão 4, a cidade. As plantas, as contas das paredes, das portas, dos andares e do caminho dos zumbis, e o desenho delas nos dois visuais |
 | `arena.js` | Galinha Pong (Desafios M e T): a quadra, os dois robôs, os objetos e as rodadas |
 | `ponte.js` | Liga a página ao servidor |
 | `gravacao.js` | Grava as partidas e toca as gravadas (o painel de quem assiste) |
@@ -765,14 +766,35 @@ No replay o tempo é o de verdade — os zumbis andam entre um botão e o outro,
 | 1, o gerador | O gerador que dá luz ao abrigo parou, e ele fica na outra ponta do campo. O abrigo está às escuras | Atravessar o campo e chegar ao gerador, para religá-lo. Quando o robô chega, a luz de estado do gerador passa de vermelha a verde, o holofote dele acende, e as frestas e a lâmpada do abrigo também |
 | 2, o remédio | Há um ferido no abrigo, e a caixa de remédios está no posto médico abandonado, na outra ponta do campo | Ir até o posto, pegar a caixa (basta chegar a ela: ela vai nas costas do robô) e trazê-la ao abrigo. Quando o robô pega a caixa, o alarme do posto dispara e **todos** os zumbis do campo passam a vir atrás dele, sem desistir |
 | 3, a limpeza | Um grupo de sobreviventes vai atravessar o campo para chegar ao abrigo | Derrubar todos os zumbis do campo (aqui não há aonde chegar) |
+| 4, a cidade | O abrigo precisa de várias coisas da cidade abandonada | Fazer as tarefas da lista, em qualquer ordem, voltar, entrar no abrigo e fechar a porta (ver "A cidade", mais abaixo) |
 
-O campo tem 28 metros de largura por 56 de comprimento. Além das construções da história, há nele 18 obstáculos — pedras, árvores secas e lápides —, que barram o caminho, e os zumbis. **Nenhum zumbi pode encostar no robô:** se um encosta, a missão falha.
+O campo das missões 1 a 3 tem 28 metros de largura por 63 de comprimento, com passagem por trás do abrigo. Além das construções da história, há nele 18 obstáculos — pedras, árvores secas e lápides —, que barram o caminho, e os zumbis. **Nenhum zumbi pode encostar no robô:** se um encosta, a missão falha.
+
+**O abrigo por dentro.** O abrigo tem 7 metros por 6, com a sala (os beliches, a mesa do rádio, o mapa na parede) e a enfermaria, onde está o ferido. Com o robô de frente para a porta, a até 1,6 metro dela, o `ESPACO` abre ou fecha a porta em vez de atirar, sem gastar bala; a imagem avisa ("ESPACO: ABRIR A PORTA"). Porta fechada barra os zumbis, a vista e o tiro, e zumbi não abre porta. Com um zumbi no vão, ou com o robô no vão, o `ESPACO` atira.
+
+**A cidade (missão 4).** Um terreno de 44 por 76 metros, com uma avenida escura, carros queimados, barreiras, uma praça, casas em ruínas e três sobrados de dois andares e quatro cômodos por andar: a casa do médico, a do mecânico e a do radialista. A porta de cada um abre com o `ESPACO`, e sobe-se a escada andando por ela. Um terço dos zumbis está dentro das casas. A cada nível entra mais uma tarefa:
+
+| Nível | Tarefa que entra | Onde |
+|---|---|---|
+| 1 | Pegar os remédios; pegar a bateria | Casa do médico, térreo; casa do mecânico, térreo |
+| 2 | Ligar o rádio | Casa do radialista, andar de cima |
+| 3 | Pegar o mapa da cidade | Casa do médico, andar de cima |
+| 4 | Pegar a gasolina | Casa do mecânico, térreo |
+| 5 | Ligar a luz da rua (os postes acendem) | Avenida |
+| 6 | Pegar a comida | Casa do radialista, térreo |
+| 7 | Pegar as ferramentas | Casa do mecânico, andar de cima |
+| 8 | Tocar a sirene (todos os zumbis vão para a praça) | Praça |
+| 9 | Pegar a vacina | Casa do médico, andar de cima |
+| 10 | Ligar a antena | Casa do radialista, andar de cima |
+
+O que é para pegar, basta chegar perto. O que é para ligar ou tocar pede o robô de frente, a até 1,9 metro, e o `ESPACO`. A lista aparece na imagem, no alto, à direita, e o número de cada tarefa é o do disco verde dela no mapa. Feitas todas, é voltar, entrar no abrigo e fechar a porta, sem nenhum zumbi lá dentro.
 
 **Os níveis.** Cada missão tem dez níveis. A cada nível há mais zumbis, e eles andam mais depressa e veem e ouvem de mais longe. A iA escolhe a missão e o nível no `comecar` (os parâmetros `missao` e `nivel`; sem dizer, missão 1, nível 1) e, cumprida a missão, a resposta diz como pedir o nível seguinte.
 
 | Nível | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Zumbis | 4 | 6 | 8 | 10 | 13 | 16 | 19 | 22 | 26 | 30 |
+| Zumbis (missões 1 a 3) | 4 | 6 | 8 | 10 | 13 | 16 | 19 | 22 | 26 | 30 |
+| Zumbis (missão 4) | 6 | 8 | 10 | 12 | 14 | 17 | 20 | 23 | 26 | 30 |
 | Velocidade deles (m/s) | 0,45 | 0,55 | 0,65 | 0,8 | 0,95 | 1,1 | 1,25 | 1,4 | 1,6 | 1,8 |
 | A que distância veem o robô (m) | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 16 |
 | A que distância ouvem um tiro (m) | 14 | 15 | 16 | 18 | 20 | 22 | 24 | 26 | 28 | 30 |
@@ -782,7 +804,7 @@ O campo tem 28 metros de largura por 56 de comprimento. Além das construções 
 **Os zumbis** veem e ouvem, e são duas coisas diferentes:
 
 - **À toa:** o que ainda não percebeu o robô anda devagar, em volta de onde está.
-- **Viu:** o que chega perto o bastante para ver o robô passa a vir atrás dele, em linha reta, contornando os obstáculos. Se o robô fica a mais de duas vezes a distância a que ele vê, o zumbi desiste e volta a andar à toa.
+- **Viu:** o que chega perto o bastante para ver o robô passa a vir atrás dele, em linha reta, contornando os obstáculos; se há uma parede no meio, dá a volta pelas portas abertas e pela escada. Paredes e portas fechadas tapam a vista dele. Se o robô fica a mais de duas vezes a distância a que ele vê, ou some por 12 segundos, o zumbi desiste e volta a andar à toa.
 - **Ouviu:** o tiro faz barulho. O zumbi que está perto o bastante para ouvir (e ouve de mais longe do que vê) vai, depressa, até **o lugar de onde veio o tiro** — não até o robô, que ele não sabe onde está. Se no caminho, ou lá, o robô estiver à vista, o zumbi passa a persegui-lo; se o robô saiu dali, o zumbi chega, não acha ninguém e fica por ali. A resposta de cada tiro diz quantos ouviram ("2 zumbis ouviram o tiro e estão indo para o lugar do barulho.").
 
 Isso faz do tiro uma decisão: ele derruba um zumbi e chama os outros para onde o robô está. Mas também dá para usar o barulho — atirar de um lado e sair pelo outro.
@@ -793,7 +815,7 @@ Isso faz do tiro uma decisão: ele derruba um zumbi e chama os outros para onde 
 - **`A`** e **`D`** viram 45°. Com `meio` no parâmetro `texto`, viram só meio giro (22,5°), em metade do tempo: para acertar o zumbi sem passar do ponto.
 - **Andar leva tempo:** 0,3 segundo por passo, pelo relógio do jogo, e a resposta do botão só chega quando o robô para — ela diz quantos passos ele deu ("O robô andou 7 passos de 10 e parou: há uma árvore no caminho."). A caminhada para sozinha em três casos: algo barra o caminho (um obstáculo ou a cerca); um zumbi que estava mais longe chega a menos de 4 metros; ou o robô chega ao lugar da missão. Assim a iA pode mandar dez passos de uma vez sem andar de olhos fechados para cima de um zumbi.
 - **`A` e `D`** viram 45°, e cada giro leva meio segundo, como no Desafio 8.
-- **`ESPACO`** atira para onde o robô olha. O tiro acerta o zumbi mais próximo que estiver **entre as duas marcas da mira** — até 22,5° para cada lado do meio da imagem —, a **até 14 metros**. Como o robô vira de 45° em 45°, todo zumbi fica na mira de algum lado. O barulho do tiro atrai os zumbis que o ouvem para o lugar de onde ele veio (veja acima).
+- **`ESPACO`** atira para onde o robô olha. O tiro acerta o zumbi mais próximo que estiver **entre as duas marcas da mira** — até 22,5° para cada lado do meio da imagem —, a **até 14 metros**, e sem nada no meio: árvore, pedra, parede, porta fechada, carro ou móvel param o tiro, e a resposta diz o que o barrou. (Um zumbi com um lado do corpo à vista ainda é acertado.) De frente para uma porta, ou para uma coisa que se liga, ele não atira: usa a porta ou a coisa. Como o robô vira de 45° em 45°, todo zumbi fica na mira de algum lado. O barulho do tiro atrai os zumbis que o ouvem para o lugar de onde ele veio (veja acima).
 - **`L`** recarrega a arma: 6 balas, 3 segundos, como no Desafio 8 (andar e virar durante a recarga, pode).
 - **`F`** devolve a imagem. `TAB` e `T` não fazem nada.
 
@@ -809,17 +831,21 @@ Isso faz do tiro uma decisão: ele derruba um zumbi e chama os outros para onde 
 | Bolinhas na beirada do mapa | Zumbis a mais de 20 metros, cada uma do lado em que ele está |
 | Manchas cinzentas | Obstáculos (e as construções: o abrigo, o gerador, o posto médico) |
 | Linha clara | A cerca |
+| Linhas brancas, degraus amarelos | As paredes e a escada, no andar em que o robô está (dentro de uma construção o mapa mostra 10 metros) |
+| Traço laranja | Uma porta: cheio, fechada; tracejado, aberta |
+| Aro, sem o meio | Um zumbi em outro andar |
+| Disco verde com número | Uma tarefa da missão 4 (com uma seta, se é em outro andar) |
 | Disco verde | O lugar aonde é preciso chegar, com o desenho dele: um raio (o gerador), uma cruz (o posto médico) ou uma casa (o abrigo). Fora do mapa, fica na beirada, do lado em que ele está |
 
 No campo, o lugar aonde é preciso chegar tem um aro verde no chão e um facho de luz verde, que se vê de longe: fica na frente do gerador, do posto médico ou, na volta com a caixa, do abrigo. Cada construção tem a sua placa ("ABRIGO", "GERADOR", "POSTO MÉDICO").
 
-**O fim.** Missão cumprida: a imagem ganha uma faixa verde ("MISSÃO CUMPRIDA: A LUZ VOLTOU!", "O REMÉDIO CHEGOU!" ou "O CAMPO ESTÁ LIVRE!") e a resposta diz, por exemplo, `Parabéns! Você conseguiu! O gerador voltou a funcionar: o abrigo tem luz de novo. Missão 1, nível 2: cumprida em 1:23. Zumbis derrubados: 3. Tiros: 5. Para subir a dificuldade, chame comecar com o desafio 9, a missão 1 e o nível 3.` (e o recorde da missão, quando há). Se um zumbi encosta: faixa vermelha e `Um zumbi encostou em você: a missão falhou.`, com as contas.
+**O fim.** Missão cumprida: a imagem ganha uma faixa verde ("MISSÃO CUMPRIDA: A LUZ VOLTOU!", "O REMÉDIO CHEGOU!" "O CAMPO ESTÁ LIVRE!" ou "O ABRIGO ESTÁ SALVO!") e a resposta diz, por exemplo, `Parabéns! Você conseguiu! O gerador voltou a funcionar: o abrigo tem luz de novo. Missão 1, nível 2: cumprida em 1:23. Zumbis derrubados: 3. Tiros: 5. Para subir a dificuldade, chame comecar com o desafio 9, a missão 1 e o nível 3.` (e o recorde da missão, quando há). Se um zumbi encosta: faixa vermelha e `Um zumbi encostou em você: a missão falhou.`, com as contas.
 
 **O recorde de cada missão** é o nível mais alto em que uma iA com nome a cumpriu, entre as gravações guardadas. Quem assiste o vê no campo de quem joga; na aba de replays, cada missão tem o seu pódio (o nível mais alto e, no empate, o menor tempo).
 
 **O campo é sempre o mesmo** em cada missão e em cada nível, para a comparação entre as iAs valer: os obstáculos, os zumbis e o lugar do gerador (ou do posto) saem de um sorteio com a semente fixa. `&sorte=N` no endereço escolhe outro, e `&pressa=N` faz tudo andar N vezes mais depressa (é para testar).
 
-**Como o jogo conta o tempo.** No Desafio 8, onde cada zumbi está é uma conta feita com a hora. Aqui não dá: os zumbis perseguem o robô, que anda. Então o jogo anda de tique em tique (50 ms): cada tique acontece numa hora certa do relógio, contada do primeiro botão, e cada botão vale depois de todos os tiques até a hora dele. É isso que deixa o replay refazer a partida igual. Os números da missão estão todos juntos no começo do bloco das missões, em `jogo.js` (`CAMPANHA` e `MISSOES`); quem mudar um deles tem de mudar também o texto de início do desafio, em `ferramentas.json`.
+**Como o jogo conta o tempo.** No Desafio 8, onde cada zumbi está é uma conta feita com a hora. Aqui não dá: os zumbis perseguem o robô, que anda. Então o jogo anda de tique em tique (50 ms): cada tique acontece numa hora certa do relógio, contada do primeiro botão, e cada botão vale depois de todos os tiques até a hora dele. É isso que deixa o replay refazer a partida igual. Os números da missão estão todos juntos no começo do bloco das missões, em `jogo.js` (`CAMPANHA` e `MISSOES`), e as plantas do abrigo e da cidade, com as paredes, as portas, os móveis e as tarefas, em `cidade-zumbi.js`; quem mudar um deles tem de mudar também o texto de início do desafio, em `ferramentas.json`.
 
 ### Desafio 10: a missão à Lua
 

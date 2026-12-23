@@ -384,6 +384,7 @@ H Esc R C B O G I</div>
 {
   const p = new URLSearchParams(location.search);
   const n = p.get('desafio') || '1', poe = nomes => { for (const nome of nomes) document.write('<script src="' + nome + '"><\/script>'); };
+  if (n === '9') poe(['cidade-zumbi.js']);      // (o abrigo e a cidade em que se entra: as plantas valem nos dois visuais)
   if (p.get('visual') === 'simples') ;
   else if (/^[89]$/.test(n)) poe(['zumbis-arte.js', 'zumbis.js']);
   else if (/^[1-3]$/.test(n)) poe(['casas-arte.js', 'casas.js']);
@@ -510,7 +511,7 @@ H Esc R C B O G I</div>
     ['6', '6', 'Desafio 6', 'A cidade: a casa azul, pão de queijo e café'],
     ['7', '7', 'Desafio 7', 'O quebra-cabeça de 9 peças, com pontuação'],
     ['8', '8', 'Desafio 8', 'Os zumbis: virar e atirar, com recorde'],
-    ['9', '9', 'Desafio 9', 'Apocalipse zumbi: as missões do abrigo, em 10 níveis'],
+    ['9', '9', 'Desafio 9', 'Apocalipse zumbi: as missões do abrigo e a cidade zumbi, em 10 níveis'],
     ['10', '10', 'Desafio 10', 'Missão à Lua, etapa 1: montar o foguete na base de lançamento'],
     ['10', '', 'Desafio 10 · etapa 2', 'Missão à Lua: a viagem, do lançamento ao pouso, de dentro da nave', '2'],
     ['10', '', 'Desafio 10 · etapa 3', 'Missão à Lua: o rover na Lua, e a volta para a vila', '3'],

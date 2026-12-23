@@ -84,7 +84,7 @@
   const elLista = document.getElementById('lista'), elVazio = document.getElementById('vazio'), elConta = document.getElementById('conta');
   const JOGOS = { 1: 'Desafio 1', 2: 'Desafio 2', 3: 'Desafio 3', 4: 'Desafio 4', 5: 'Desafio 5', 6: 'Desafio 6', 7: 'Quebra-cabeça', 8: 'Zumbis', 9: 'Missões', 10: 'Missão à Lua', V: 'Vila coletiva', M: 'Galinha Pong', T: 'Treino' };
   // As missões do desafio 9 (ver jogo.js): o nome de cada uma. A gravação diz qual foi, e em que nível.
-  const MISSOES = { 1: 'o gerador', 2: 'o remédio', 3: 'a limpeza' }, NIVEIS = 10;
+  const MISSOES = { 1: 'o gerador', 2: 'o remédio', 3: 'a limpeza', 4: 'a cidade' }, NIVEIS = 10;
   // As etapas do desafio 10, a missão à Lua (ver espaco.js): cada uma é uma partida. A gravação diz qual foi e como acabou.
   const ETAPAS = { 1: 'a montagem', 2: 'a viagem', 3: 'a Lua' };
   const etapaDe = resumo => {
@@ -185,7 +185,7 @@
   const elPodio = document.getElementById('podio'), elPodios = document.getElementById('podios');
   // (Nas missões — o desafio 9 — há um pódio para cada missão: ganha quem a cumpriu no nível mais alto; no empate, em menos tempo.)
   // (No quebra-cabeça há um pódio para cada nível: 3 x 3, 4 x 4 e 5 x 5. Por isso o desafio dele entra no pódio como 7.1, 7.2 ou 7.3.)
-  const NO_PODIO = ['1', '2', '3', '4', '5', '6', '7.1', '7.2', '7.3', '8', '9.1', '9.2', '9.3', '10.1', '10.2', '10.3'], CHAVE_DO_PODIO = 'replays.podio';
+  const NO_PODIO = ['1', '2', '3', '4', '5', '6', '7.1', '7.2', '7.3', '8', '9.1', '9.2', '9.3', '9.4', '10.1', '10.2', '10.3'], CHAVE_DO_PODIO = 'replays.podio';
   const NOME_DO_PODIO = d => d.startsWith('10.') ? `Missão à Lua, etapa ${d.slice(3)}: ${ETAPAS[d.slice(3)]}` : d.startsWith('9.') ? `Missão ${d.slice(2)}: ${MISSOES[d.slice(2)]}` : d.startsWith('7.') ? `Quebra-cabeça ${Number(d.slice(2)) + 2} x ${Number(d.slice(2)) + 2}` : JOGOS[d];
   function feito({ id, resumo }) {
     const desafio = String(resumo.desafio), nome = texto(resumo.nome, 20), modelo = texto(resumo.modelo, 24);

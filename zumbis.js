@@ -332,8 +332,9 @@
         poe(mourao(), ax, 0.62, az, (r() - 0.5) * 0.14, r() * 6, (r() - 0.5) * 0.14);
         for (const y of [0.46, 0.96]) if (r() > 0.07) poe(trilho(c), (ax + bx) / 2, y + (r() - 0.5) * 0.06, (az + bz) / 2, r() < 0.08 ? 0.24 : (r() - 0.5) * 0.05, giro, 0);   // (aqui e ali falta uma tábua, ou uma caiu de um lado)
       };
-      for (let i = 0; i < 28; i++) for (const l of [-X, X]) lance(l, z1 + (z2 - z1) * i / 28, l, z1 + (z2 - z1) * (i + 1) / 28);
-      for (let i = 0; i < 14; i++) for (const p of [z1, z2]) lance(-X + 2 * X * i / 14, p, -X + 2 * X * (i + 1) / 14, p);
+      const nl = Math.round((z2 - z1) / 2.04), nf = Math.round(2 * X / 2.09);
+      for (let i = 0; i < nl; i++) for (const l of [-X, X]) lance(l, z1 + (z2 - z1) * i / nl, l, z1 + (z2 - z1) * (i + 1) / nl);
+      for (let i = 0; i < nf; i++) for (const p of [z1, z2]) lance(-X + 2 * X * i / nf, p, -X + 2 * X * (i + 1) / nf, p);
       malha(pai, juntar(pecas), madeira);
     }
 
@@ -419,15 +420,7 @@
       criarBruma(g);
       g.add(poeira);
       const r = dado(8);
-      if (campanha) {
-        cerca(g);
-        const X = campanha.X + 0.6, z1 = campanha.Z1 - 0.6, z2 = campanha.Z2 + 0.6;
-        for (let i = 0; i < 46; i++) {          // as árvores de fora da cerca
-          const lado = i % 4, f = r(), d = 2.2 + 22 * r() ** 1.4;
-          const [x, z] = lado === 0 ? [-X - d, z1 - 6 + f * (z2 - z1 + 12)] : lado === 1 ? [X + d, z1 - 6 + f * (z2 - z1 + 12)] : lado === 2 ? [(f * 2 - 1) * (X + 12), z1 - d] : [(f * 2 - 1) * (X + 12), z2 + d + 2];
-          arvore(g, x, z, r() * 6.28, 0.75 + 0.6 * r(), i);
-        }
-      } else {
+      if (!campanha) {
         const laje = malha(g, uvEmMetros(new T.CylinderGeometry(1.15, 1.28, 0.07, 40), 2.2, 0.2), concreto, 0, 0.0, 0);
         laje.castShadow = false;
         for (let k = 0; k < 8; k++) {           // entre um lado e outro por onde os zumbis vêm, para não taparem nenhum
@@ -442,6 +435,17 @@
         plantar(g, 9000, s => { const a = s() * 6.283, d = 1.7 + 34 * s() ** 0.75; return [sin(a) * d, cos(a) * d]; }, () => true);
       }
     }
+    // A cerca de uma missão (cada uma tem o seu tamanho) e as árvores de fora dela.
+    function cercar(g) {
+      const r = dado(8);
+      cerca(g);
+      const X = campanha.X + 0.6, z1 = campanha.Z1 - 0.6, z2 = campanha.Z2 + 0.6;
+      for (let i = 0; i < 46; i++) {          // as árvores de fora da cerca
+        const lado = i % 4, f = r(), d = 2.2 + 22 * r() ** 1.4;
+        const [x, z] = lado === 0 ? [-X - d, z1 - 6 + f * (z2 - z1 + 12)] : lado === 1 ? [X + d, z1 - 6 + f * (z2 - z1 + 12)] : lado === 2 ? [(f * 2 - 1) * (X + 12), z1 - d] : [(f * 2 - 1) * (X + 12), z2 + d + 2];
+        arvore(g, x, z, r() * 6.28, 0.75 + 0.6 * r(), i);
+      }
+    }
     // Um obstáculo das missões: o mesmo lugar e o mesmo raio que jogo.js usa para barrar o caminho.
     function obstaculo(pai, o, i) {
       if (o.nome === 'pedra') {
@@ -452,7 +456,7 @@
     }
     function plantarNaMissao(pai) {
       const X = campanha.X, z1 = campanha.Z1, z2 = campanha.Z2, ob = campanha.obstaculos;
-      plantar(pai, 12500, s => [(s() * 2 - 1) * (X + 9), z1 - 7 + s() * (z2 - z1 + 13)], (x, z) => !(abs(x) < 3.4 && abs(z - 4.1) < 1.9) && !ob.some(o => hypot(x - o.x, z - o.z) < o.r * (o.predio ? 0.95 : 0.8)));
+      plantar(pai, Math.round(12500 * (2 * X + 18) * (z2 - z1 + 13) / 3174), s => [(s() * 2 - 1) * (X + 9), z1 - 7 + s() * (z2 - z1 + 13)], (x, z) => !(campanha.ocupado(x, z) || (abs(x) < 3.4 && abs(z - 4.1) < 1.9)) && !ob.some(o => hypot(x - o.x, z - o.z) < o.r * (o.predio ? 0.95 : 0.8)));
     }
 
     // ---------- as construções das missões ----------
@@ -607,8 +611,8 @@
           for (const n of ['alto', 'baixo']) formas[n].material = materiais(tipo, tom2);
         },
         // Põe o corpo na pose. passo: a conta de quanto ele andou (ver jogo.js: 3,3 por metro); v: a velocidade (m/s); d: a que distância está do
-        // robô; caindo: null, ou há quantos segundos levou o tiro; caca: ele vem atrás do robô.
-        pose({ passo, v, d, caindo, caca, olhos }) {
+        // robô; chao: a altura do piso em que ele está; caindo: null, ou há quantos segundos levou o tiro; caca: ele vem atrás do robô.
+        pose({ passo, v, d, caindo, caca, olhos, chao }) {
           const agora = agoraS(), dt = entre(agora - c.visto, 0, 0.1); c.visto = agora;
           if (caindo === null || caindo < 1.1) naFrente.push({ x: grupo.position.x, z: grupo.position.z, d });
           const O = ossos, porte = ZUMBI.porte, andou = c.passoDeAntes === null ? 0 : max(0, passo - c.passoDeAntes) / 3.3; c.passoDeAntes = passo;
@@ -671,7 +675,7 @@
           // a queda: o tiro joga o peito para trás, os joelhos cedem e ele cai (quase sempre de costas); depois fica no chão e afunda na névoa
           const deita = c.queda * 1.5 * suave(cai), some = caindo === null ? 0 : suave((caindo - FICA + 2.6) / 2.4);
           grupo.rotation.x = deita; grupo.rotation.z = c.giroDaQueda * cai * 0.4;
-          grupo.position.y = 0.10 * porte * cai - 0.55 * some - c.solo;
+          grupo.position.y = 0.10 * porte * cai - 0.55 * some - c.solo + (chao || 0);
           grupo.scale.setScalar(porte * c.tamanho);
           const longe = min(...olhos.map(o => hypot(grupo.position.x - o.x, grupo.position.y - o.y, grupo.position.z - o.z)));
           formas.alto.visible = longe < 15; formas.baixo.visible = !formas.alto.visible;
@@ -744,6 +748,7 @@
         fragmentShader: 'varying float a; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(0.045, 0.006, 0.005, a * smoothstep(0.5, 0.2, d) * 0.9); }' });
       const s = new T.Points(g, m); s.frustumCulled = false; s.visible = false; s.renderOrder = 4; cena.add(s); return s; })();
     const poça = new T.Sprite(new T.SpriteMaterial({ map: sopro, color: 0x2a0806, transparent: true, opacity: 0, depthWrite: false, fog: false })); poça.visible = false; cena.add(poça);
+    let abrigado = 0;                           // (0: ao ar livre; 1: dentro de uma construção, em que não entra névoa e a luz do céu é pouca)
     let ultimoTiro = null, bambo = 0, lx = null, lz = null, passeio = 0, foco = 20, passoEm = 0;
 
     // A cada quadro: tudo o que se mexe sem ser zumbi. `z` é o estado do jogo (zumbi, em jogo.js); `visual`, onde o robô está agora.
@@ -754,7 +759,7 @@
       // a lua acompanha o robô, em passos do tamanho de um ponto da sombra (senão as beiradas das sombras tremem)
       const p = 48 / 2048 * 8, cx = Math.round((visual.x + fx * 9) / p) * p, cz = Math.round((visual.z + fz * 9) / p) * p;
       luar.target.position.set(cx, 0, cz); luar.position.set(cx + LUA.x * 62, LUA.y * 62, cz + LUA.z * 62);
-      for (const s of bruma) { const u = s.userData, x = ((u.x + t * u.v - visual.x + 35) % 70 + 70) % 70 - 35, zz = ((u.z - visual.z + 35) % 70 + 70) % 70 - 35, d = hypot(x, zz); s.position.set(visual.x + x, u.y, visual.z + zz); s.material.opacity = u.op * suave((d - 3.5) / 6) * suave((35 - d) / 9); }
+      for (const s of bruma) { const u = s.userData, x = ((u.x + t * u.v - visual.x + 35) % 70 + 70) % 70 - 35, zz = ((u.z - visual.z + 35) % 70 + 70) % 70 - 35, d = hypot(x, zz); s.position.set(visual.x + x, u.y, visual.z + zz); s.material.opacity = u.op * suave((d - 3.5) / 6) * suave((35 - d) / 9) * (1 - abrigado); }
       for (const f of girando) f();
       // a pistola: respira, balança com os passos, dá o coice do tiro e abaixa para recarregar
       const andou = lx === null ? 0 : hypot(visual.x - lx, visual.z - lz); lx = visual.x; lz = visual.z;
@@ -767,27 +772,28 @@
       DE_PERTO.corre.position.z = z.balas === 0 && falta < 0 ? 0.030 : 0.036 * entre(1 - abs(idade - 0.035) / 0.035, 0, 1);   // (sem balas, o ferrolho fica aberto)
       DE_PERTO.pente.position.y = falta < 0 ? 0 : -0.24 * suave((falta - 0.14) / 0.16) * suave((0.80 - falta) / 0.22); DE_PERTO.pente.visible = !(falta > 0.32 && falta < 0.52);
       // a lanterna sai da mão do robô, para onde ele olha (abaixa com a arma, na recarga)
-      const lado = V(cos(a), 0, -sin(a)); boca.set(visual.x, 0.9, visual.z).addScaledVector(lado, 0.2); boca.x += fx * 0.45; boca.z += fz * 0.45;
+      const lado = V(cos(a), 0, -sin(a)), piso = visual.chao || 0; boca.set(visual.x, 0.9 + piso, visual.z).addScaledVector(lado, 0.2); boca.x += fx * 0.45; boca.z += fz * 0.45;
       lanterna.position.copy(boca); // (a mira sobe para o peito de quem está perto, e a luz perde força para não estourar: é o que o olho faz quando se acostuma)
       let perto = 20;
       for (const q of naFrente) if ((q.x - visual.x) * fx + (q.z - visual.z) * fz > 0.8 * q.d) perto = min(perto, q.d);
       naFrente.length = 0;
       if (campanha) for (const o of campanha.obstaculos) { const dx = o.x - visual.x, dz = o.z - visual.z, adiante = dx * fx + dz * fz - o.r; if (adiante > -o.r && abs(dx * fz - dz * fx) < o.r + 0.3) perto = min(perto, max(1.2, adiante)); }   // (uma pedra ou uma parede na frente dela também)
+      if (campanha) { const d = campanha.adiante(visual.x, visual.z, fx, fz); if (d !== null) perto = min(perto, max(1.2, d)); }   // (e as paredes, as portas e os móveis das construções)
       foco += (perto - foco) * (1 - exp(-entre(t - passoEm, 0, 1) * 7)); passoEm = t;
       const mira = 0.9 + (mistura(1.72, 1.2, suave((foco - 2) / 12)) - 0.9) * 14 / max(1.4, foco - 0.45);
       lanterna.intensity = (4.0 + 5.0 * suave((foco - 5) / 15)) * entre(foco - 0.45, 1.1, 20) ** 0.9;
-      lanterna.target.position.set(visual.x + fx * 14 + lado.x * giro * -0.8, mira - 5.5 * desce + 0.05 * sin(t * 1.5) + 0.7 * k, visual.z + fz * 14);
+      lanterna.target.position.set(visual.x + fx * 14 + lado.x * giro * -0.8, piso + mira - 5.5 * desce + 0.05 * sin(t * 1.5) + 0.7 * k, visual.z + fz * 14);
       lanterna.target.updateMatrixWorld(); poeira.material.uniforms.olho.value.copy(olho); poeira.material.uniforms.frente.value.set(fx, 0, fz);
       // o tiro
       if (tiro && tiro !== ultimoTiro && idade < 1.5) { ultimoTiro = tiro; capsula.userData.de = null; respingos.userData.liga = tiro.acertou || null; fogo.material.rotation = Math.random() * 6.28; }
       const doRobo = J.pelosOlhos(), aceso = idade < 0.055;
       base.set(0.128, -0.09, -0.47).applyQuaternion(camera.quaternion).add(olho); if (!doRobo) base.copy(boca).add(alvoV.set(fx * 0.25, 0.02, fz * 0.25));
       fogo.visible = aceso; if (aceso) { fogo.position.copy(base); fogo.scale.setScalar((doRobo ? 0.34 : 0.7) * (1 - idade * 6)); }
-      clarao.intensity = idade < 0.09 ? 46 * (1 - idade / 0.09) : 0; clarao.position.copy(boca).setY(1.35); clarao.position.x += fx * 1.1; clarao.position.z += fz * 1.1;
-      risco.visible = idade < 0.07; if (risco.visible) { const l = tiro.lado * GIRO, n = tiro.ate; if (tiro.ax !== undefined) alvoV.set(tiro.ax, 1.45, tiro.az); else alvoV.set((tiro.ox || 0) - sin(l) * n, 1.45, (tiro.oz || 0) - cos(l) * n); risco.position.copy(base).lerp(alvoV, 0.5); risco.lookAt(alvoV); risco.scale.set(1, 1, base.distanceTo(alvoV)); risco.material.opacity = 0.42 * (1 - idade / 0.07); }
+      clarao.intensity = idade < 0.09 ? 46 * (1 - 0.72 * abrigado) * (1 - idade / 0.09) : 0; clarao.position.copy(boca).setY(1.35 + piso); clarao.position.x += fx * 1.1; clarao.position.z += fz * 1.1;
+      risco.visible = idade < 0.07; if (risco.visible) { const l = tiro.lado * GIRO, n = tiro.ate; if (tiro.ax !== undefined) alvoV.set(tiro.ax, (tiro.bateu ? 1.1 : 1.45) + (tiro.achao || 0), tiro.az); else alvoV.set((tiro.ox || 0) - sin(l) * n, 1.45, (tiro.oz || 0) - cos(l) * n); risco.position.copy(base).lerp(alvoV, 0.5); risco.lookAt(alvoV); risco.scale.set(1, 1, base.distanceTo(alvoV)); risco.material.opacity = 0.42 * (1 - idade / 0.07); }
       fumaca.forEach((s, i) => { const i2 = idade - 0.02 * i; s.visible = i2 > 0.02 && i2 < 0.9; if (s.visible) { s.position.copy(base); s.position.x += fx * i2 * (0.5 + 0.3 * i); s.position.z += fz * i2 * (0.5 + 0.3 * i); s.position.y += 0.10 * i2 * (1 + i); s.scale.setScalar(0.06 + 0.42 * sqrt(i2)); s.material.opacity = 0.16 * (1 - i2 / 0.9); } });
       capsula.visible = idade > 0.03 && idade < 0.8 && doRobo; if (capsula.visible) { const c = capsula.userData; if (!c.de) { c.de = V(0.145, -0.085, -0.34).applyQuaternion(camera.quaternion).add(olho); c.lado = lado.clone(); } const i2 = idade - 0.03; capsula.position.copy(c.de).addScaledVector(c.lado, 1.25 * i2); capsula.position.y += 1.5 * i2 - 4.9 * i2 * i2; capsula.rotation.set(i2 * 23, i2 * 9, 1); if (capsula.position.y < 0.01) capsula.visible = false; }
-      const ac = respingos.userData.liga; respingos.visible = poça.visible = !!ac && idade < 0.75; if (respingos.visible) { const u = respingos.material.uniforms; u.t.value = idade; u.de.value.set(ac.x, 1.72, ac.z); u.rumo.value.set(fx, 0.1, fz); poça.position.set(ac.x + fx * 0.3 * idade, 1.75 - 0.25 * idade, ac.z + fz * 0.3 * idade); poça.scale.setScalar(0.5 + 1.7 * sqrt(idade)); poça.material.opacity = 0.62 * (1 - idade / 0.75) ** 1.4; }
+      const ac = respingos.userData.liga; respingos.visible = poça.visible = !!ac && idade < 0.75; if (respingos.visible) { const u = respingos.material.uniforms; u.t.value = idade; const alto = tiro.achao || 0; u.de.value.set(ac.x, 1.72 + alto, ac.z); u.rumo.value.set(fx, 0.1, fz); poça.position.set(ac.x + fx * 0.3 * idade, 1.75 + alto - 0.25 * idade, ac.z + fz * 0.3 * idade); poça.scale.setScalar(0.5 + 1.7 * sqrt(idade)); poça.material.opacity = 0.62 * (1 - idade / 0.75) ** 1.4; }
     }
     // O robô visto de fora: a lataria riscada e suja, e a pistola na mão dele.
     const sujeira = (() => {
@@ -866,7 +872,14 @@
       try { renderer.setRenderTarget(alvos(J.FRAME.l, J.FRAME.a).cena); renderer.compile(cena, camera); } catch (e) { } finally { renderer.setRenderTarget(null); }
       prontos.ok = true; J.acordar();
     });
-    return { campo, corpo, obstaculo, plantarNaMissao, abrigo, gerador, posto, marco, caixaDeRemedios, passo, vestirRobo, desenhar, FICA, limpar() { girando = []; }, get feitos() { return feitos; }, get fineza() { return fineza; }, luzes: { luar, lanterna } };
+    // O que cidade-zumbi.js usa para erguer as construções.
+    const feitosDoKit = new Map(), kit = {
+      material(nome, cor, o) { const chave = nome + cor + JSON.stringify(o || {}); if (!feitosDoKit.has(chave)) feitosDoKit.set(chave, solido(nome, Object.assign({ relevo: 1.8, color: cor }, o))); return feitosDoKit.get(chave); },
+      foto: (nome, o) => solido(nome, Object.assign({ relevo: 1.4 }, o)), luminoso, halo,
+      letreiro: (texto, l, a) => letreiro(texto, l, a, '#3b4238', '#dcd9c6'),
+      dentro(f) { abrigado = f; luzGeral.intensity = mistura(0.62, 0.30, f); },
+    };
+    return { kit, cercar, campo, corpo, obstaculo, plantarNaMissao, abrigo, gerador, posto, marco, caixaDeRemedios, passo, vestirRobo, desenhar, FICA, limpar() { girando = []; }, get feitos() { return feitos; }, get fineza() { return fineza; }, luzes: { luar, lanterna } };
   }
   window.zumbisReais = { montar };
 })();
