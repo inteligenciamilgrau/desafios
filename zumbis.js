@@ -778,12 +778,14 @@
       for (const q of naFrente) if ((q.x - visual.x) * fx + (q.z - visual.z) * fz > 0.8 * q.d) perto = min(perto, q.d);
       naFrente.length = 0;
       if (campanha) for (const o of campanha.obstaculos) { const dx = o.x - visual.x, dz = o.z - visual.z, adiante = dx * fx + dz * fz - o.r; if (adiante > -o.r && abs(dx * fz - dz * fx) < o.r + 0.3) perto = min(perto, max(1.2, adiante)); }   // (uma pedra ou uma parede na frente dela também)
-      if (campanha) { const d = campanha.adiante(visual.x, visual.z, fx, fz); if (d !== null) perto = min(perto, max(1.2, d)); }   // (e as paredes, as portas e os móveis das construções)
+      let livre = 20;                           // (até a primeira parede)
+      if (campanha) { const d = campanha.adiante(visual.x, visual.z, fx, fz); if (d !== null) { livre = d; perto = min(perto, max(1.2, d)); } }   // (e as paredes, as portas e os móveis das construções)
       foco += (perto - foco) * (1 - exp(-entre(t - passoEm, 0, 1) * 7)); passoEm = t;
       const mira = 0.9 + (mistura(1.72, 1.2, suave((foco - 2) / 12)) - 0.9) * 14 / max(1.4, foco - 0.45);
       lanterna.intensity = (4.0 + 5.0 * suave((foco - 5) / 15)) * entre(foco - 0.45, 1.1, 20) ** 0.9;
       lanterna.target.position.set(visual.x + fx * 14 + lado.x * giro * -0.8, piso + mira + 14 * Math.tan(visual.inclina || 0) - 5.5 * desce + 0.05 * sin(t * 1.5) + 0.7 * k, visual.z + fz * 14);
       lanterna.target.updateMatrixWorld(); poeira.material.uniforms.olho.value.copy(olho); poeira.material.uniforms.frente.value.set(fx, 0, fz);
+      if (!J.pelosOlhos()) lanterna.position.addScaledVector(alvoV.set(fx, 0, fz), entre(livre - 0.6, 0, 0.5));   // (para quem olha de fora, a luz sai da ponta da pistola: mais atrás, ela acenderia a própria mão)
       // o tiro
       if (tiro && tiro !== ultimoTiro && idade < 1.5) { ultimoTiro = tiro; capsula.userData.de = null; respingos.userData.liga = tiro.acertou || null; fogo.material.rotation = Math.random() * 6.28; }
       const doRobo = J.pelosOlhos(), aceso = idade < 0.055;
@@ -804,11 +806,14 @@
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
     })();
     lataBranca.map = laranja.map = sujeira;
-    function vestirRobo(robo, bracoDireito, bracoEsquerdo) {
-      for (const b of [bracoDireito, bracoEsquerdo]) b.traverse(o => o.layers.set(1));   // (de perto, quem aparece é a outra mão)
-      const P = pistola().g; P.scale.setScalar(1.55); P.rotation.x = -PI / 2; P.position.set(0, -0.545, -0.035); P.traverse(o => o.layers.set(1)); bracoDireito.add(P);
-      const sujos = new Map();
-      robo.traverse(o => { if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material.map) return; if (!sujos.has(o.material)) { const m = o.material.clone(); Object.assign(m, { bumpMap: sujeira, bumpScale: 0.8, roughness: 0.5, envMapIntensity: 1, map: sujeira }); sujos.set(o.material, m); } o.material = sujos.get(o.material); });
+    // O corpo e as mãos de cinco dedos são os mesmos dos outros desafios (ver roboReal, em casas.js); a direita vai fechada no cabo da pistola.
+    function vestirRobo(p) {                    // p: as peças do robô simples (ver montarRobo, em jogo.js)
+      const real = window.roboReal.criar(sujeira), { direita, laranja: tinta } = real.robo(p), { casca, aco } = real.metalicos;
+      for (const m of [casca, tinta]) Object.assign(m, { roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5 }); aco.roughness = 0.5;   // (a pintura velha, sem verniz: com ele, o luar estourava no alto da cabeça)
+      const P = pistola().g; P.scale.set(0.95, 1.12, 1.12); P.rotation.x = -PI / 2; P.position.set(-0.031, -0.661, -0.067); p.braco.add(P);
+      const cabo = { dedos: [[0.10, 0.45, 0.95], [0.12, 1.42, 1.35], [0.12, 1.42, 1.35], [0.14, 1.42, 1.35]], base: [1.22, 1.5], polegar: [0, 0] };   // (o indicador no gatilho)
+      real.porMao(direita, cabo, cabo, 0); direita.polegar[1].rotation.x = -1.0;   // (o polegar dobra por cima do cabo, para a frente)
+      p.grupo.traverse(o => o.layers.set(1));   // (de perto, pelos olhos dele, quem aparece é a outra mão)
     }
 
     // ---------- o acabamento da imagem ----------

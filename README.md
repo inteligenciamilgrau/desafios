@@ -478,7 +478,7 @@ Para usar outra porta: `iniciar-mcp.bat -Porta 8766`.
 | `index.html` | A página do jogo |
 | `jogo.js` | O jogo dos Desafios 1 a 9: as salas, a cidade, o quebra-cabeça, os zumbis, as missões, o robô, as regras, os botões e o desenho |
 | `espaco.js` | O Desafio 10, a missão à Lua: os modelos (o foguete, a base de lançamento, a nave, o módulo lunar, o rover, a Terra, a Lua), o mundo e as regras das três etapas. O `jogo.js` o chama nos pontos em que cada desafio é diferente |
-| `casas.js` | O visual realista dos Desafios 1 a 3, e a base do da cidade: os materiais com relevo, a mão mecânica do robô, as pessoas, as salas, os móveis e o acabamento da imagem. Não tem regra nenhuma: elas continuam em `jogo.js` |
+| `casas.js` | O visual realista dos Desafios 1 a 3, e a base do da cidade: os materiais com relevo, a mão mecânica do robô, as pessoas, as salas, os móveis e o acabamento da imagem. O corpo e as mãos do robô valem também nos Desafios 8 e 9. Não tem regra nenhuma: elas continuam em `jogo.js` |
 | `cidade.js` | O visual realista dos Desafios 4 a 6 e da vila coletiva: o céu e a hora do dia, as plantas, as casas, as lojas, o carro, os bichos, a água e os objetos de pegar. Também não tem regra nenhuma |
 | `casas-arte.js`, `cidade-arte.js` | As imagens e os corpos que os dois usam, embutidos em texto (3 MB e 14 MB). São arquivos gerados: o primeiro só é carregado nos Desafios 1 a 6 e na vila coletiva, e o segundo, nos Desafios 4 a 6 e na vila coletiva |
 | `zumbis.js` | O visual realista dos Desafios 8 e 9: os corpos e o andar dos zumbis, o campo, as luzes, a pistola, as construções e o acabamento da imagem. Não tem regra nenhuma: elas continuam em `jogo.js` |

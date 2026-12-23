@@ -380,14 +380,14 @@ H Esc R C B O G I</div>
 <script src="espaco.js"></script>
 <script>
 // O visual realista: cada desafio carrega só a arte dele — as salas (1 a 3), a cidade (4 a 6 e a vila coletiva) e os zumbis (8 e 9) —, e
-// nenhuma com ?visual=simples no endereço. (Ver casas.js, cidade.js e zumbis.js.)
+// nenhuma com ?visual=simples no endereço. (Ver casas.js, cidade.js e zumbis.js.) Os dos zumbis levam casas.js só pelo robô.
 {
   const p = new URLSearchParams(location.search);
   const n = p.get('desafio') || '1', poe = nomes => { for (const nome of nomes) document.write('<script src="' + nome + '"><\/script>'); };
   if (n === '9') poe(['cidade-zumbi.js']);      // (o abrigo e a cidade em que se entra: as plantas valem nos dois visuais)
   if (/^[89]$/.test(n)) poe(['terror.js']);     // (a música e os sons de terror dos zumbis, nos dois visuais)
   if (p.get('visual') === 'simples') ;
-  else if (/^[89]$/.test(n)) poe(['zumbis-arte.js', 'zumbis.js']);
+  else if (/^[89]$/.test(n)) poe(['zumbis-arte.js', 'casas.js', 'zumbis.js']);
   else if (/^[1-3]$/.test(n)) poe(['casas-arte.js', 'casas.js']);
   else if (/^[4-6V]$/.test(n)) poe(['casas-arte.js', 'cidade-arte.js', 'casas.js', 'cidade.js']);
 }

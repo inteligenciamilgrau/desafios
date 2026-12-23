@@ -9,11 +9,167 @@
  * página também funciona aberta com duplo clique. Com ?visual=simples no endereço vale o desenho antigo, que é mais leve; ele
  * também vale se os arquivos da arte não estiverem lá (ver index.html).
  */
+// ---------- o robô e a oficina das peças ----------
+// O corpo e as mãos de cinco dedos são os mesmos em todos os desafios. Por isso esta parte vale também nos dos zumbis (8 e 9):
+// lá, index.html carrega este arquivo só por ela (ver vestirRobo, em zumbis.js), e o resto dele, que precisa da arte das casas, não roda.
+(() => {
+  'use strict';
+  const T = window.THREE;
+  if (!T) return;
+  const { sin, cos, abs, min, max, PI } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
+  const suave = x => { x = min(1, max(0, x)); return x * x * (3 - 2 * x); }, entre = (x, a, b) => min(b, max(a, x));
+  const dado = semente => { let a = semente >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+  // ---------- peças ----------
+  // Junta várias geometrias, já postas no lugar, numa só (com posição, normal e uv).
+  function juntar(lista) {
+    const g = lista.map(x => x.index ? x.toNonIndexed() : x), n = g.reduce((s, x) => s + x.attributes.position.count, 0), p = new Float32Array(n * 3), q = new Float32Array(n * 3), u = new Float32Array(n * 2); let i = 0;
+    for (const x of g) { p.set(x.attributes.position.array, i * 3); q.set(x.attributes.normal.array, i * 3); if (x.attributes.uv) u.set(x.attributes.uv.array, i * 2); i += x.attributes.position.count; }
+    const r = new T.BufferGeometry(); r.setAttribute('position', new T.BufferAttribute(p, 3)); r.setAttribute('normal', new T.BufferAttribute(q, 3)); r.setAttribute('uv', new T.BufferAttribute(u, 2)); return r;
+  }
+  // Uma oficina: as peças vão sendo postas, e no fim viram uma malha só por material.
+  function oficina() {
+    const por = new Map(), m4 = new T.Matrix4(), e = new T.Euler(), q = new T.Quaternion(), um = V(1, 1, 1);
+    const f = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, esc) => { const g = geo.clone(); m4.compose(V(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), esc ? (typeof esc === 'number' ? V(esc, esc, esc) : esc) : um); g.applyMatrix4(m4); if (!por.has(mat)) por.set(mat, []); por.get(mat).push(g); return g; };
+    f.pronta = pai => { const saiu = []; for (const [mat, l] of por) { const m = new T.Mesh(juntar(l), mat); m.castShadow = m.receiveShadow = true; pai.add(m); saiu.push(m); } por.clear(); return saiu; };
+    return f;
+  }
+  const cil = (r1, r2, h, n = 20, aberto) => new T.CylinderGeometry(r1, r2, h, n, 1, !!aberto), esf = (r, n = 18, k = 12) => new T.SphereGeometry(r, n, k), tubo = (pontos, r, n = 24, lados = 8) => new T.TubeGeometry(new T.CatmullRomCurve3(pontos.map(p => V(...p))), n, r, lados);
+  // Uma caixa de quinas bem redondas (r), feita de uma caixa subdividida: serve de lataria, de almofada (com `cheia`, as faces estufam).
+  function caixaR(l, a, p, r, n = 3, cheia = 0) {
+    const g = new T.BoxGeometry(1, 1, 1, n * 2 + 1, n * 2 + 1, n * 2 + 1), P = g.attributes.position, N = g.attributes.normal, h = [l / 2, a / 2, p / 2], v = [0, 0, 0], c = V(), d = V();
+    r = min(r, l / 2 - 1e-4, a / 2 - 1e-4, p / 2 - 1e-4);
+    for (let i = 0; i < P.count; i++) {
+      v[0] = P.getX(i); v[1] = P.getY(i); v[2] = P.getZ(i);
+      // (o ponto na caixa; dali sai o canto redondo: o que passa do miolo é encurtado até o raio)
+      const w = v.map((x, k) => { const j = Math.round((x + 0.5) * (n * 2 + 1)); return j <= n ? -h[k] + r * j / n : h[k] - r * (n * 2 + 1 - j) / n; });
+      c.set(entre(w[0], -h[0] + r, h[0] - r), entre(w[1], -h[1] + r, h[1] - r), entre(w[2], -h[2] + r, h[2] - r)); d.set(w[0], w[1], w[2]).sub(c);
+      if (d.lengthSq() < 1e-12) d.set(N.getX(i), N.getY(i), N.getZ(i)); d.normalize();
+      P.setXYZ(i, c.x + d.x * r, c.y + d.y * r, c.z + d.z * r); N.setXYZ(i, d.x, d.y, d.z);
+    }
+    if (cheia) {
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i) / h[0], y = P.getY(i) / h[1], z = P.getZ(i) / h[2], b = (1 - x * x), e = (1 - y * y), f = (1 - z * z); P.setXYZ(i, P.getX(i) * (1 + cheia * e * f * 0.5 / max(0.2, l) * 0.2), P.getY(i) + Math.sign(y) * cheia * b * f * abs(y), P.getZ(i) * (1 + cheia * b * e * 0.5 / max(0.2, p) * 0.2)); }
+      g.computeVertexNormals(); costurar(g);
+    }
+    return g;
+  }
+  // As normais dos pontos que estão no mesmo lugar viram uma só (some a emenda entre as faces).
+  function costurar(g) {
+    const P = g.attributes.position, N = g.attributes.normal, por = new Map();
+    for (let i = 0; i < P.count; i++) { const k = `${Math.round(P.getX(i) * 1e4)},${Math.round(P.getY(i) * 1e4)},${Math.round(P.getZ(i) * 1e4)}`; let s = por.get(k); if (!s) por.set(k, s = { v: V(), l: [] }); s.v.x += N.getX(i); s.v.y += N.getY(i); s.v.z += N.getZ(i); s.l.push(i); }
+    for (const s of por.values()) { s.v.normalize(); for (const i of s.l) N.setXYZ(i, s.v.x, s.v.y, s.v.z); }
+    return g;
+  }
+
+  const PALMA = -0.545, NOS = -0.592, FALANGES = [0.050, 0.037, 0.030], POLEGAR = [0.046, 0.036], GROSSO = 0.0115;
+
+  // mapa: a imagem da pintura (a suja, dos zumbis); sem ela, a lataria só tem uns riscos finos
+  function criar(mapa) {
+    const gasto = (() => {                        // a pintura usada: riscos finos e lascas, para o brilho não ser de brinquedo novo
+      const c = document.createElement('canvas'), L = c.width = c.height = 512, g = c.getContext('2d'), r = dado(77); g.fillStyle = '#fff'; g.fillRect(0, 0, L, L);
+      for (let i = 0; i < 240; i++) { const x = r() * L, y = r() * L, a = r() * 6.28, l = 6 + r() * r() * 90; g.strokeStyle = `rgba(${r() < 0.6 ? '60,62,66' : '255,255,255'},${0.05 + r() * 0.16})`; g.lineWidth = 0.4 + r() * 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + cos(a) * l, y + sin(a) * l); g.stroke(); }
+      for (let i = 0; i < 16; i++) { const x = r() * L, y = r() * L, s = 24 + r() * 80, d = g.createRadialGradient(x, y, 0, x, y, s); d.addColorStop(0, `rgba(90,84,74,${0.03 + r() * 0.06})`); d.addColorStop(1, 'rgba(90,84,74,0)'); g.fillStyle = d; g.fillRect(0, 0, L, L); }
+      for (let i = 0; i < 150; i++) { g.fillStyle = `rgba(50,48,46,${0.08 + r() * 0.3})`; g.beginPath(); g.ellipse(r() * L, r() * L, 0.5 + r() * 1.6, 0.5 + r() * 1.1, r() * 3, 0, 7); g.fill(); }
+      const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+    })();
+    const metalicos = {
+      casca: new T.MeshPhysicalMaterial({ color: 0xdfe3e6, roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.22, map: mapa || gasto, bumpMap: gasto, bumpScale: 0.35 }),
+      aco: new T.MeshStandardMaterial({ color: 0x8b9096, roughness: 0.34, metalness: 0.92, bumpMap: gasto, bumpScale: 0.3 }), escuro: new T.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.55, metalness: 0.35, bumpMap: gasto, bumpScale: 0.3 }),
+      borracha: new T.MeshStandardMaterial({ color: 0x16181a, roughness: 0.86, metalness: 0 }), latao: new T.MeshStandardMaterial({ color: 0xc79a45, roughness: 0.3, metalness: 0.95 }),
+      vidro: new T.MeshPhysicalMaterial({ color: 0x07090c, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 }), grafite: new T.MeshStandardMaterial({ color: 0x43484e, roughness: 0.42, metalness: 0.6, bumpMap: gasto, bumpScale: 0.3 }),
+    };
+    const pintura = cor => new T.MeshPhysicalMaterial({ color: new T.Color(cor).multiplyScalar(0.86), roughness: 0.4, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.2, map: mapa || gasto, bumpMap: gasto, bumpScale: 0.35 });
+
+    // A mão, nas medidas do braço: ele desce pelo -y, a palma olha para dentro (-x na direita) e o polegar fica do lado do -z.
+    // Cada dedo tem três falanges, que fecham até encostar no objeto (ver pegar).
+    function maoMecanica(braco, s, laranja) {     // s: +1 a direita, -1 a esquerda
+      const { casca, aco, escuro, borracha, latao, grafite } = metalicos, of = oficina(), mao = new T.Group(); braco.add(mao);
+      // o ombro, o braço, o cotovelo e o antebraço
+      of(esf(0.066, 24, 16), grafite, 0, 0, 0); of(cil(0.05, 0.05, 0.128, 24).rotateZ(PI / 2), aco, 0, 0, 0); of(cil(0.036, 0.036, 0.134, 20).rotateZ(PI / 2), laranja, 0, 0, 0);
+      of(caixaR(0.098, 0.185, 0.104, 0.03, 4), casca, 0, -0.118, 0); of(caixaR(0.104, 0.022, 0.110, 0.010), laranja, 0, -0.192, 0);
+      of(cil(0.034, 0.034, 0.05, 18), borracha, 0, -0.218, 0); of(cil(0.030, 0.030, 0.108, 22).rotateZ(PI / 2), aco, 0, -0.232, 0); for (const x of [-1, 1]) { of(cil(0.024, 0.024, 0.006, 20).rotateZ(PI / 2), latao, x * 0.056, -0.232, 0); of(cil(0.008, 0.008, 0.008, 6).rotateZ(PI / 2), escuro, x * 0.059, -0.232, 0); }
+      of(caixaR(0.092, 0.176, 0.096, 0.026, 4), casca, 0, -0.345, 0); of(caixaR(0.030, 0.120, 0.012, 0.005), escuro, 0, -0.345, -0.048); for (let i = 0; i < 4; i++) of(caixaR(0.020, 0.005, 0.006, 0.002, 2), grafite, 0, -0.312 - i * 0.021, -0.054);
+      of(cil(0.047, 0.043, 0.026, 28), laranja, 0, -0.437, 0); of(cil(0.041, 0.036, 0.020, 24), escuro, 0, -0.456, 0);
+      for (const z of [-1, 1]) { of(cil(0.0062, 0.0062, 0.110, 12), latao, s * 0.030, -0.452, z * 0.034); of(cil(0.0098, 0.0098, 0.060, 12), aco, s * 0.033, -0.402, z * 0.036); }
+      of(tubo([[s * 0.036, -0.385, -0.036], [s * 0.056, -0.43, -0.030], [s * 0.052, -0.475, -0.020], [s * 0.024, -0.505, -0.012]], 0.0050, 20), borracha); of(tubo([[s * 0.036, -0.385, 0.036], [s * 0.058, -0.435, 0.030], [s * 0.050, -0.48, 0.020], [s * 0.022, -0.51, 0.014]], 0.0042, 20), laranja);
+      // o pulso, a palma e as costas da mão
+      of(esf(0.029, 22, 16), aco, 0, -0.478, 0); of(cil(0.026, 0.030, 0.018, 20), grafite, 0, -0.496, 0);
+      of(caixaR(0.032, 0.094, 0.098, 0.012, 4), escuro, 0, PALMA, 0); of(caixaR(0.016, 0.070, 0.078, 0.007, 3), casca, s * 0.017, PALMA + 0.004, 0); of(caixaR(0.012, 0.022, 0.060, 0.005, 3), laranja, s * 0.0235, PALMA + 0.024, 0);
+      of(caixaR(0.010, 0.066, 0.076, 0.005, 3), borracha, -s * 0.0135, PALMA, 0);
+      for (let i = 0; i < 4; i++) of(cil(0.0034, 0.0034, 0.052, 8), aco, s * 0.0245, PALMA - 0.018, -0.030 + i * 0.020);
+      of.pronta(braco);
+      // os dedos: do indicador (junto do polegar) ao mínimo
+      const falange = (pai, comp, larg, ponta) => {
+        const f = oficina(); f(cil(larg * 0.52, larg * 0.52, larg * 1.16, 16).rotateX(PI / 2), aco, 0, 0, 0); f(caixaR(larg * 0.94, comp - larg * 0.55, larg, larg * 0.28, 3), ponta ? borracha : casca, 0, -comp / 2, 0);
+        if (!ponta) { f(caixaR(larg * 0.30, comp - larg * 1.1, larg * 0.62, larg * 0.12, 2), escuro, -s * larg * 0.40, -comp / 2, 0); f(cil(larg * 0.14, larg * 0.14, comp, 8), latao, s * larg * 0.50, -comp / 2, 0); }
+        else { f(esf(larg * 0.47, 16, 12), borracha, 0, -comp + larg * 0.34, 0); f(caixaR(larg * 0.34, comp * 0.5, larg * 0.72, larg * 0.14, 2), laranja, s * larg * 0.36, -comp * 0.42, 0); }
+        return f.pronta(pai);
+      };
+      const dedos = [];
+      for (let i = 0; i < 4; i++) {
+        const comp = FALANGES.map(c => c * [0.98, 1.06, 1.0, 0.86][i]), z = -0.0372 + i * 0.0248, juntas = []; let pai = mao;
+        comp.forEach((c, k) => { const j = new T.Group(); j.position.set(k ? 0 : s * 0.002, k ? -comp[k - 1] : NOS, k ? 0 : z); pai.add(j); juntas.push(j); falange(j, c, 0.0228 - k * 0.0016, k === 2); pai = j; });
+        dedos.push({ juntas, comp, z });
+      }
+      const raizDoPolegar = new T.Group(), polegar = []; raizDoPolegar.position.set(-s * 0.006, -0.520, -0.046); mao.add(raizDoPolegar);
+      { const f = oficina(); f(esf(0.0165, 18, 12), aco); f.pronta(raizDoPolegar); let pai = raizDoPolegar; POLEGAR.forEach((c, k) => { const j = new T.Group(); j.position.y = k ? -POLEGAR[0] : 0; pai.add(j); polegar.push(j); falange(j, c, 0.0245 - k * 0.0018, k === 1); pai = j; }); }
+      const h = { s, mao, braco, dedos, raizDoPolegar, polegar, solta: null, presa: null };
+      h.solta = { dedos: dedos.map((d, i) => [0.20 + 0.05 * i, 0.34 + 0.05 * i, 0.30]), base: [0.85, 0.55], polegar: [0.16, 0.30] };   // a mão em repouso: os dedos um pouco dobrados
+      porMao(h, h.solta, h.solta, 0);
+      return h;
+    }
+    // Põe os dedos entre duas poses (0 = a primeira, 1 = a segunda).
+    function porMao(h, a, b, k) {
+      const mis = (x, y) => x + (y - x) * k;
+      h.dedos.forEach((d, i) => d.juntas.forEach((j, n) => { j.rotation.z = -h.s * mis(a.dedos[i][n], b.dedos[i][n]); }));
+      h.raizDoPolegar.rotation.set(mis(a.base[0], b.base[0]), h.s * mis(a.base[1], b.base[1]), 0, 'YXZ');   // (primeiro gira em volta do braço, para dentro; depois se levanta dele)
+      h.polegar.forEach((j, n) => { j.rotation.z = -h.s * mis(a.polegar[n], b.polegar[n]); });
+    }
+    // O corpo: o mesmo tamanho e as mesmas cores do robô de sempre (o visor de olhos azuis, a tela do peito, o cinto laranja, a antena de um lado só).
+    function robo(p) {                            // p: grupo, braco, ombroE, cor, velhos (materiais do desenho simples), olho
+      const { casca, aco, escuro, borracha, latao, vidro, grafite } = metalicos, laranja = pintura(p.cor || 0xff8a3d), of = oficina(), g = p.grupo, sai = [];
+      g.traverse(o => { if (o.isMesh && p.velhos.includes(o.material)) sai.push(o); }); for (const o of sai) o.parent.remove(o);
+      p.sobreAMao.parent.remove(p.sobreAMao);
+      // a base: duas esteiras com rodas, e o chassi no meio
+      for (const x of [-1, 1]) {
+        const f = new T.Shape(), r = 0.066, m = 0.128; f.absarc(m, r, r, -PI / 2, PI / 2); f.absarc(-m + 0.03, r + 0.018, r - 0.012, PI / 2, PI * 1.32); f.closePath();
+        of(new T.ExtrudeGeometry(f, { depth: 0.076, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 14 }).rotateY(PI / 2), borracha, x * 0.183 - 0.038, 0.006, 0);
+        const pts = f.getSpacedPoints(30); for (let i = 0; i < 30; i++) { const a = pts[i], b = pts[(i + 1) % 30]; of(caixaR(0.092, 0.012, 0.012, 0.003, 2), escuro, x * 0.183, 0.006 + a.y, -a.x, Math.atan2(b.y - a.y, b.x - a.x), 0, 0); }
+        for (const [z, r2] of [[-0.128, 0.044], [-0.045, 0.034], [0.032, 0.034], [0.098, 0.036]]) { of(cil(r2, r2, 0.012, 22).rotateZ(PI / 2), grafite, x * 0.229, 0.070 + (z > 0.09 ? 0.012 : 0), z); of(cil(r2 * 0.45, r2 * 0.45, 0.018, 14).rotateZ(PI / 2), laranja, x * 0.230, 0.070 + (z > 0.09 ? 0.012 : 0), z); }
+      }
+      of(caixaR(0.30, 0.13, 0.36, 0.03, 4), escuro, 0, 0.105, 0); of(caixaR(0.36, 0.05, 0.30, 0.018, 3), grafite, 0, 0.188, 0); for (const x of [-0.07, 0.07]) of(cil(0.018, 0.018, 0.012, 16).rotateX(PI / 2), vidro, x, 0.12, -0.184);
+      // o tronco: a carcaça de duas metades, o cinto, a grade do peito, os parafusos
+      of(caixaR(0.496, 0.32, 0.318, 0.055, 6), casca, 0, 0.622, 0); of(caixaR(0.470, 0.215, 0.300, 0.045, 5), casca, 0, 0.366, 0); of(caixaR(0.448, 0.05, 0.284, 0.016, 3), escuro, 0, 0.466, 0);
+      of(caixaR(0.512, 0.056, 0.336, 0.018, 4), laranja, 0, 0.250, 0); of(caixaR(0.070, 0.040, 0.014, 0.006, 3), aco, 0, 0.250, -0.170); of(caixaR(0.438, 0.236, 0.024, 0.014, 4), escuro, 0, 0.560, -0.1535);
+      for (const x of [-1, 1]) { for (const y of [0.455, 0.665]) of(cil(0.0052, 0.0052, 0.006, 6).rotateX(PI / 2), aco, x * 0.209, y, -0.167); for (let i = 0; i < 5; i++) of(caixaR(0.006, 0.007, 0.090, 0.002, 2), escuro, x * 0.2365, 0.345 + i * 0.017, 0.02); of(cil(0.078, 0.070, 0.030, 28).rotateZ(PI / 2), grafite, x * 0.246, 0.720, 0); }
+      for (let i = 0; i < 4; i++) of(caixaR(0.046, 0.0065, 0.008, 0.002, 2), escuro, -0.150, 0.330 + i * 0.015, -0.149); of(cil(0.010, 0.010, 0.010, 18).rotateX(PI / 2), laranja, 0.150, 0.352, -0.150); of(cil(0.007, 0.007, 0.010, 14).rotateX(PI / 2), latao, 0.118, 0.352, -0.150);
+      of(caixaR(0.30, 0.30, 0.050, 0.022, 4), grafite, 0, 0.585, 0.165); for (const x of [-0.07, 0.07]) of(cil(0.030, 0.030, 0.23, 18), aco, x, 0.585, 0.186);   // as baterias, nas costas
+      // o pescoço sanfonado e a cabeça
+      for (let i = 0; i < 4; i++) of(new T.TorusGeometry(0.058 - 0.003 * i, 0.0105, 10, 26).rotateX(PI / 2), borracha, 0, 0.792 + i * 0.019, 0); of(cil(0.045, 0.045, 0.09, 18), aco, 0, 0.822, 0);
+      of(caixaR(0.418, 0.316, 0.356, 0.075, 7), casca, 0, 1.020, 0); of(caixaR(0.372, 0.190, 0.040, 0.030, 5), grafite, 0, 1.040, -0.166); of(caixaR(0.344, 0.156, 0.030, 0.026, 5), vidro, 0, 1.040, -0.1765); of(caixaR(0.30, 0.012, 0.30, 0.005, 2), escuro, 0, 0.868, 0);
+      for (const x of [-1, 1]) { of(cil(0.056, 0.060, 0.026, 28).rotateZ(PI / 2), grafite, x * 0.214, 1.030, 0.01); of(cil(0.038, 0.042, 0.012, 24).rotateZ(PI / 2), laranja, x * 0.230, 1.030, 0.01); of(new T.TorusGeometry(0.050, 0.0042, 8, 30), aco, x * 0.085, 1.040, -0.1915); }
+      for (let i = 0; i < 5; i++) of(caixaR(0.10, 0.006, 0.008, 0.002, 2), escuro, 0, 0.898 + i * 0.012, -0.168 + 0.0012 * i);
+      of(caixaR(0.13, 0.014, 0.20, 0.006, 3), laranja, -0.02, 1.177, 0.01);
+      // a antena, só de um lado
+      of(cil(0.026, 0.030, 0.022, 18), grafite, 0.12, 1.180, 0); of(tubo([[0.12, 1.19, 0], [0.12, 1.25, 0.002], [0.1205, 1.31, 0.001], [0.12, 1.39, 0]], 0.0062, 14), borracha); for (let i = 0; i < 5; i++) of(new T.TorusGeometry(0.0085, 0.0028, 6, 14).rotateX(PI / 2), aco, 0.12, 1.205 + i * 0.009, 0); of(esf(0.034, 22, 16), laranja, 0.12, 1.4, 0);
+      of.pronta(g);
+      for (const o of p.olhos) { o.position.z = -0.1935; }
+      p.tela.position.z = -0.1668;
+      const direita = maoMecanica(p.braco, 1, laranja), esquerda = maoMecanica(p.ombroE, -1, laranja);
+      for (const o of [p.braco, p.ombroE]) o.traverse(m => { if (m.isMesh && !p.cascas.includes(m)) m.castShadow = m.receiveShadow = true; });
+      return { direita, esquerda, laranja };
+    }
+    return { metalicos, pintura, maoMecanica, porMao, robo };
+  }
+  window.roboReal = { criar, suave, entre, dado, juntar, oficina, cil, esf, tubo, caixaR, costurar, PALMA, NOS, FALANGES, POLEGAR, GROSSO };
+})();
+
 (() => {
   'use strict';
   const T = window.THREE, ARTE = window.casasArte, RUA = window.cidadeArte, ENDERECO = new URLSearchParams(location.search), QUAL = ENDERECO.get('desafio') || '1';
   if (!T || !ARTE || !/^[1-6V]$/.test(QUAL) || ENDERECO.get('visual') === 'simples' || (QUAL >= '4' && !RUA)) return;
   const { sin, cos, abs, min, max, PI, hypot, exp } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
+  const { criar, suave, entre, dado, juntar, oficina, cil, esf, tubo, caixaR, costurar, PALMA, NOS, FALANGES, POLEGAR, GROSSO } = window.roboReal;
 
   // ---------- as imagens e as malhas ----------
   const bytesDe = texto => { const s = atob(texto), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
@@ -37,8 +193,6 @@
   const prontos = { ok: false, espera: null };
   window.casasProntas = prontos;                // (ponte.js espera por isto antes de receber o primeiro botão da iA: a primeira imagem dela já sai completa)
 
-  const suave = x => { x = min(1, max(0, x)); return x * x * (3 - 2 * x); }, entre = (x, a, b) => min(b, max(a, x));
-  const dado = semente => { let a = semente >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
   // ---------- os materiais com foto ----------
   // A foto é posta por medida (tantos metros por repetição), pelo lado para o qual a face olha: não depende de como a peça foi
@@ -139,113 +293,21 @@
     return m;
   }
 
-  // ---------- peças ----------
-  // Junta várias geometrias, já postas no lugar, numa só (com posição, normal e uv).
-  function juntar(lista) {
-    const g = lista.map(x => x.index ? x.toNonIndexed() : x), n = g.reduce((s, x) => s + x.attributes.position.count, 0), p = new Float32Array(n * 3), q = new Float32Array(n * 3), u = new Float32Array(n * 2); let i = 0;
-    for (const x of g) { p.set(x.attributes.position.array, i * 3); q.set(x.attributes.normal.array, i * 3); if (x.attributes.uv) u.set(x.attributes.uv.array, i * 2); i += x.attributes.position.count; }
-    const r = new T.BufferGeometry(); r.setAttribute('position', new T.BufferAttribute(p, 3)); r.setAttribute('normal', new T.BufferAttribute(q, 3)); r.setAttribute('uv', new T.BufferAttribute(u, 2)); return r;
-  }
-  // Uma oficina: as peças vão sendo postas, e no fim viram uma malha só por material.
-  function oficina() {
-    const por = new Map(), m4 = new T.Matrix4(), e = new T.Euler(), q = new T.Quaternion(), um = V(1, 1, 1);
-    const f = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, esc) => { const g = geo.clone(); m4.compose(V(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), esc ? (typeof esc === 'number' ? V(esc, esc, esc) : esc) : um); g.applyMatrix4(m4); if (!por.has(mat)) por.set(mat, []); por.get(mat).push(g); return g; };
-    f.pronta = pai => { const saiu = []; for (const [mat, l] of por) { const m = new T.Mesh(juntar(l), mat); m.castShadow = m.receiveShadow = true; pai.add(m); saiu.push(m); } por.clear(); return saiu; };
-    return f;
-  }
-  const cil = (r1, r2, h, n = 20, aberto) => new T.CylinderGeometry(r1, r2, h, n, 1, !!aberto), esf = (r, n = 18, k = 12) => new T.SphereGeometry(r, n, k), tubo = (pontos, r, n = 24, lados = 8) => new T.TubeGeometry(new T.CatmullRomCurve3(pontos.map(p => V(...p))), n, r, lados);
-  // Uma caixa de quinas bem redondas (r), feita de uma caixa subdividida: serve de lataria, de almofada (com `cheia`, as faces estufam).
-  function caixaR(l, a, p, r, n = 3, cheia = 0) {
-    const g = new T.BoxGeometry(1, 1, 1, n * 2 + 1, n * 2 + 1, n * 2 + 1), P = g.attributes.position, N = g.attributes.normal, h = [l / 2, a / 2, p / 2], v = [0, 0, 0], c = V(), d = V();
-    r = min(r, l / 2 - 1e-4, a / 2 - 1e-4, p / 2 - 1e-4);
-    for (let i = 0; i < P.count; i++) {
-      v[0] = P.getX(i); v[1] = P.getY(i); v[2] = P.getZ(i);
-      // (o ponto na caixa; dali sai o canto redondo: o que passa do miolo é encurtado até o raio)
-      const w = v.map((x, k) => { const j = Math.round((x + 0.5) * (n * 2 + 1)); return j <= n ? -h[k] + r * j / n : h[k] - r * (n * 2 + 1 - j) / n; });
-      c.set(entre(w[0], -h[0] + r, h[0] - r), entre(w[1], -h[1] + r, h[1] - r), entre(w[2], -h[2] + r, h[2] - r)); d.set(w[0], w[1], w[2]).sub(c);
-      if (d.lengthSq() < 1e-12) d.set(N.getX(i), N.getY(i), N.getZ(i)); d.normalize();
-      P.setXYZ(i, c.x + d.x * r, c.y + d.y * r, c.z + d.z * r); N.setXYZ(i, d.x, d.y, d.z);
-    }
-    if (cheia) {
-      for (let i = 0; i < P.count; i++) { const x = P.getX(i) / h[0], y = P.getY(i) / h[1], z = P.getZ(i) / h[2], b = (1 - x * x), e = (1 - y * y), f = (1 - z * z); P.setXYZ(i, P.getX(i) * (1 + cheia * e * f * 0.5 / max(0.2, l) * 0.2), P.getY(i) + Math.sign(y) * cheia * b * f * abs(y), P.getZ(i) * (1 + cheia * b * e * 0.5 / max(0.2, p) * 0.2)); }
-      g.computeVertexNormals(); costurar(g);
-    }
-    return g;
-  }
-  // As normais dos pontos que estão no mesmo lugar viram uma só (some a emenda entre as faces).
-  function costurar(g) {
-    const P = g.attributes.position, N = g.attributes.normal, por = new Map();
-    for (let i = 0; i < P.count; i++) { const k = `${Math.round(P.getX(i) * 1e4)},${Math.round(P.getY(i) * 1e4)},${Math.round(P.getZ(i) * 1e4)}`; let s = por.get(k); if (!s) por.set(k, s = { v: V(), l: [] }); s.v.x += N.getX(i); s.v.y += N.getY(i); s.v.z += N.getZ(i); s.l.push(i); }
-    for (const s of por.values()) { s.v.normalize(); for (const i of s.l) N.setXYZ(i, s.v.x, s.v.y, s.v.z); }
-    return g;
-  }
-
   function montar(J) {
     const { renderer, cena, raiz, camera, M } = J, ferramentas = { J, U, T, textura, melhorar, comFoto, oficina, juntar, costurar, caixaR, cil, esf, tubo, dado, suave, entre, V, daArte, leitor, lerPontos, esperas, luminoso, prontos, NORMAL_DE_DOIS };
     const animados = [];
     ferramentas.animados = animados;
 
     // ---------- o robô ----------
-    const gasto = (() => {                        // a pintura usada: riscos finos e lascas, para o brilho não ser de brinquedo novo
-      const c = document.createElement('canvas'), L = c.width = c.height = 512, g = c.getContext('2d'), r = dado(77); g.fillStyle = '#fff'; g.fillRect(0, 0, L, L);
-      for (let i = 0; i < 240; i++) { const x = r() * L, y = r() * L, a = r() * 6.28, l = 6 + r() * r() * 90; g.strokeStyle = `rgba(${r() < 0.6 ? '60,62,66' : '255,255,255'},${0.05 + r() * 0.16})`; g.lineWidth = 0.4 + r() * 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + cos(a) * l, y + sin(a) * l); g.stroke(); }
-      for (let i = 0; i < 16; i++) { const x = r() * L, y = r() * L, s = 24 + r() * 80, d = g.createRadialGradient(x, y, 0, x, y, s); d.addColorStop(0, `rgba(90,84,74,${0.03 + r() * 0.06})`); d.addColorStop(1, 'rgba(90,84,74,0)'); g.fillStyle = d; g.fillRect(0, 0, L, L); }
-      for (let i = 0; i < 150; i++) { g.fillStyle = `rgba(50,48,46,${0.08 + r() * 0.3})`; g.beginPath(); g.ellipse(r() * L, r() * L, 0.5 + r() * 1.6, 0.5 + r() * 1.1, r() * 3, 0, 7); g.fill(); }
-      const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
-    })();
-    const metalicos = {
-      casca: new T.MeshPhysicalMaterial({ color: 0xdfe3e6, roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.22, map: gasto, bumpMap: gasto, bumpScale: 0.35 }),
-      aco: new T.MeshStandardMaterial({ color: 0x8b9096, roughness: 0.34, metalness: 0.92, bumpMap: gasto, bumpScale: 0.3 }), escuro: new T.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.55, metalness: 0.35, bumpMap: gasto, bumpScale: 0.3 }),
-      borracha: new T.MeshStandardMaterial({ color: 0x16181a, roughness: 0.86, metalness: 0 }), latao: new T.MeshStandardMaterial({ color: 0xc79a45, roughness: 0.3, metalness: 0.95 }),
-      vidro: new T.MeshPhysicalMaterial({ color: 0x07090c, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 }), grafite: new T.MeshStandardMaterial({ color: 0x43484e, roughness: 0.42, metalness: 0.6, bumpMap: gasto, bumpScale: 0.3 }),
-    };
-    const pintura = cor => new T.MeshPhysicalMaterial({ color: new T.Color(cor).multiplyScalar(0.86), roughness: 0.4, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.2, map: gasto, bumpMap: gasto, bumpScale: 0.35 });
-
-    // A mão, nas medidas do braço: ele desce pelo -y, a palma olha para dentro (-x na direita) e o polegar fica do lado do -z.
-    // Cada dedo tem três falanges, que fecham até encostar no objeto (ver pegar).
-    const PALMA = -0.545, NOS = -0.592, FALANGES = [0.050, 0.037, 0.030], POLEGAR = [0.046, 0.036], GROSSO = 0.0115;
-    function maoMecanica(braco, s, laranja) {     // s: +1 a direita, -1 a esquerda
-      const { casca, aco, escuro, borracha, latao, grafite } = metalicos, of = oficina(), mao = new T.Group(); braco.add(mao);
-      // o ombro, o braço, o cotovelo e o antebraço
-      of(esf(0.066, 24, 16), grafite, 0, 0, 0); of(cil(0.05, 0.05, 0.128, 24).rotateZ(PI / 2), aco, 0, 0, 0); of(cil(0.036, 0.036, 0.134, 20).rotateZ(PI / 2), laranja, 0, 0, 0);
-      of(caixaR(0.098, 0.185, 0.104, 0.03, 4), casca, 0, -0.118, 0); of(caixaR(0.104, 0.022, 0.110, 0.010), laranja, 0, -0.192, 0);
-      of(cil(0.034, 0.034, 0.05, 18), borracha, 0, -0.218, 0); of(cil(0.030, 0.030, 0.108, 22).rotateZ(PI / 2), aco, 0, -0.232, 0); for (const x of [-1, 1]) { of(cil(0.024, 0.024, 0.006, 20).rotateZ(PI / 2), latao, x * 0.056, -0.232, 0); of(cil(0.008, 0.008, 0.008, 6).rotateZ(PI / 2), escuro, x * 0.059, -0.232, 0); }
-      of(caixaR(0.092, 0.176, 0.096, 0.026, 4), casca, 0, -0.345, 0); of(caixaR(0.030, 0.120, 0.012, 0.005), escuro, 0, -0.345, -0.048); for (let i = 0; i < 4; i++) of(caixaR(0.020, 0.005, 0.006, 0.002, 2), grafite, 0, -0.312 - i * 0.021, -0.054);
-      of(cil(0.047, 0.043, 0.026, 28), laranja, 0, -0.437, 0); of(cil(0.041, 0.036, 0.020, 24), escuro, 0, -0.456, 0);
-      for (const z of [-1, 1]) { of(cil(0.0062, 0.0062, 0.110, 12), latao, s * 0.030, -0.452, z * 0.034); of(cil(0.0098, 0.0098, 0.060, 12), aco, s * 0.033, -0.402, z * 0.036); }
-      of(tubo([[s * 0.036, -0.385, -0.036], [s * 0.056, -0.43, -0.030], [s * 0.052, -0.475, -0.020], [s * 0.024, -0.505, -0.012]], 0.0050, 20), borracha); of(tubo([[s * 0.036, -0.385, 0.036], [s * 0.058, -0.435, 0.030], [s * 0.050, -0.48, 0.020], [s * 0.022, -0.51, 0.014]], 0.0042, 20), laranja);
-      // o pulso, a palma e as costas da mão
-      of(esf(0.029, 22, 16), aco, 0, -0.478, 0); of(cil(0.026, 0.030, 0.018, 20), grafite, 0, -0.496, 0);
-      of(caixaR(0.032, 0.094, 0.098, 0.012, 4), escuro, 0, PALMA, 0); of(caixaR(0.016, 0.070, 0.078, 0.007, 3), casca, s * 0.017, PALMA + 0.004, 0); of(caixaR(0.012, 0.022, 0.060, 0.005, 3), laranja, s * 0.0235, PALMA + 0.024, 0);
-      of(caixaR(0.010, 0.066, 0.076, 0.005, 3), borracha, -s * 0.0135, PALMA, 0);
-      for (let i = 0; i < 4; i++) of(cil(0.0034, 0.0034, 0.052, 8), aco, s * 0.0245, PALMA - 0.018, -0.030 + i * 0.020);
-      of.pronta(braco);
-      // os dedos: do indicador (junto do polegar) ao mínimo
-      const falange = (pai, comp, larg, ponta) => {
-        const f = oficina(); f(cil(larg * 0.52, larg * 0.52, larg * 1.16, 16).rotateX(PI / 2), aco, 0, 0, 0); f(caixaR(larg * 0.94, comp - larg * 0.55, larg, larg * 0.28, 3), ponta ? borracha : casca, 0, -comp / 2, 0);
-        if (!ponta) { f(caixaR(larg * 0.30, comp - larg * 1.1, larg * 0.62, larg * 0.12, 2), escuro, -s * larg * 0.40, -comp / 2, 0); f(cil(larg * 0.14, larg * 0.14, comp, 8), latao, s * larg * 0.50, -comp / 2, 0); }
-        else { f(esf(larg * 0.47, 16, 12), borracha, 0, -comp + larg * 0.34, 0); f(caixaR(larg * 0.34, comp * 0.5, larg * 0.72, larg * 0.14, 2), laranja, s * larg * 0.36, -comp * 0.42, 0); }
-        return f.pronta(pai);
-      };
-      const dedos = [];
-      for (let i = 0; i < 4; i++) {
-        const comp = FALANGES.map(c => c * [0.98, 1.06, 1.0, 0.86][i]), z = -0.0372 + i * 0.0248, juntas = []; let pai = mao;
-        comp.forEach((c, k) => { const j = new T.Group(); j.position.set(k ? 0 : s * 0.002, k ? -comp[k - 1] : NOS, k ? 0 : z); pai.add(j); juntas.push(j); falange(j, c, 0.0228 - k * 0.0016, k === 2); pai = j; });
-        dedos.push({ juntas, comp, z });
+    const { metalicos, pintura, porMao, robo: corpoDoRobo } = criar();
+    function robo(p) {
+      const maos = corpoDoRobo(p), g = p.grupo;
+      if (p.comBorda) {                           // a borda de destaque (só o robô que recebe o presente tem): em volta da silhueta do corpo novo
+        for (const c of p.cascas.splice(0)) c.parent.remove(c);
+        const pecas = []; g.traverse(m => { if (m.isMesh && m.material.isMeshStandardMaterial) pecas.push(m); });
+        for (const m of pecas) for (const [m2, ordem] of [[silhueta(), 900], [gordo(), 901]]) { const c = new T.Mesh(m.geometry, m2); c.renderOrder = ordem; c.layers.mask = m.layers.mask; c.userData.semMascara = true; m.add(c); p.cascas.push(c); }
       }
-      const raizDoPolegar = new T.Group(), polegar = []; raizDoPolegar.position.set(-s * 0.006, -0.520, -0.046); mao.add(raizDoPolegar);
-      { const f = oficina(); f(esf(0.0165, 18, 12), aco); f.pronta(raizDoPolegar); let pai = raizDoPolegar; POLEGAR.forEach((c, k) => { const j = new T.Group(); j.position.y = k ? -POLEGAR[0] : 0; pai.add(j); polegar.push(j); falange(j, c, 0.0245 - k * 0.0018, k === 1); pai = j; }); }
-      const h = { s, mao, braco, dedos, raizDoPolegar, polegar, solta: null, presa: null };
-      h.solta = { dedos: dedos.map((d, i) => [0.20 + 0.05 * i, 0.34 + 0.05 * i, 0.30]), base: [0.85, 0.55], polegar: [0.16, 0.30] };   // a mão em repouso: os dedos um pouco dobrados
-      porMao(h, h.solta, h.solta, 0);
-      return h;
-    }
-    // Põe os dedos entre duas poses (0 = a primeira, 1 = a segunda).
-    function porMao(h, a, b, k) {
-      const mis = (x, y) => x + (y - x) * k;
-      h.dedos.forEach((d, i) => d.juntas.forEach((j, n) => { j.rotation.z = -h.s * mis(a.dedos[i][n], b.dedos[i][n]); }));
-      h.raizDoPolegar.rotation.set(mis(a.base[0], b.base[0]), h.s * mis(a.base[1], b.base[1]), 0, 'YXZ');   // (primeiro gira em volta do braço, para dentro; depois se levanta dele)
-      h.polegar.forEach((j, n) => { j.rotation.z = -h.s * mis(a.polegar[n], b.polegar[n]); });
+      return maos;
     }
     // A distância de um ponto (nas medidas do objeto, que está em pé) até a superfície dele: é o que diz aos dedos onde parar.
     const caixaD = (x, y, z, a, b, c) => { const dx = abs(x) - a, dy = abs(y) - b, dz = abs(z) - c; return hypot(max(dx, 0), max(dy, 0), max(dz, 0)) + min(max(dx, dy, dz), 0); };
@@ -289,46 +351,6 @@
     function segurar(h, o, ang, embaixo, k) {
       const g = pegada(h, o, ang, embaixo); porMao(h, k < 0.5 ? h.solta : aberta, k < 0.5 ? aberta : g.pose, suave(k < 0.5 ? k * 2 : k * 2 - 1));
       h.braco.updateMatrix(); o.malha.position.copy(g.c).applyMatrix4(h.braco.matrix);
-    }
-
-    // O corpo: o mesmo tamanho e as mesmas cores do robô de sempre (o visor de olhos azuis, a tela do peito, o cinto laranja, a antena de um lado só).
-    function robo(p) {                            // p: grupo, braco, ombroE, cor, velhos (materiais do desenho simples), olho
-      const { casca, aco, escuro, borracha, latao, vidro, grafite } = metalicos, laranja = pintura(p.cor || 0xff8a3d), of = oficina(), g = p.grupo, sai = [];
-      g.traverse(o => { if (o.isMesh && p.velhos.includes(o.material)) sai.push(o); }); for (const o of sai) o.parent.remove(o);
-      p.sobreAMao.parent.remove(p.sobreAMao);
-      // a base: duas esteiras com rodas, e o chassi no meio
-      for (const x of [-1, 1]) {
-        const f = new T.Shape(), r = 0.066, m = 0.128; f.absarc(m, r, r, -PI / 2, PI / 2); f.absarc(-m + 0.03, r + 0.018, r - 0.012, PI / 2, PI * 1.32); f.closePath();
-        of(new T.ExtrudeGeometry(f, { depth: 0.076, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 14 }).rotateY(PI / 2), borracha, x * 0.183 - 0.038, 0.006, 0);
-        const pts = f.getSpacedPoints(30); for (let i = 0; i < 30; i++) { const a = pts[i], b = pts[(i + 1) % 30]; of(caixaR(0.092, 0.012, 0.012, 0.003, 2), escuro, x * 0.183, 0.006 + a.y, -a.x, Math.atan2(b.y - a.y, b.x - a.x), 0, 0); }
-        for (const [z, r2] of [[-0.128, 0.044], [-0.045, 0.034], [0.032, 0.034], [0.098, 0.036]]) { of(cil(r2, r2, 0.012, 22).rotateZ(PI / 2), grafite, x * 0.229, 0.070 + (z > 0.09 ? 0.012 : 0), z); of(cil(r2 * 0.45, r2 * 0.45, 0.018, 14).rotateZ(PI / 2), laranja, x * 0.230, 0.070 + (z > 0.09 ? 0.012 : 0), z); }
-      }
-      of(caixaR(0.30, 0.13, 0.36, 0.03, 4), escuro, 0, 0.105, 0); of(caixaR(0.36, 0.05, 0.30, 0.018, 3), grafite, 0, 0.188, 0); for (const x of [-0.07, 0.07]) of(cil(0.018, 0.018, 0.012, 16).rotateX(PI / 2), vidro, x, 0.12, -0.184);
-      // o tronco: a carcaça de duas metades, o cinto, a grade do peito, os parafusos
-      of(caixaR(0.496, 0.32, 0.318, 0.055, 6), casca, 0, 0.622, 0); of(caixaR(0.470, 0.215, 0.300, 0.045, 5), casca, 0, 0.366, 0); of(caixaR(0.448, 0.05, 0.284, 0.016, 3), escuro, 0, 0.466, 0);
-      of(caixaR(0.512, 0.056, 0.336, 0.018, 4), laranja, 0, 0.250, 0); of(caixaR(0.070, 0.040, 0.014, 0.006, 3), aco, 0, 0.250, -0.170); of(caixaR(0.438, 0.236, 0.024, 0.014, 4), escuro, 0, 0.560, -0.1535);
-      for (const x of [-1, 1]) { for (const y of [0.455, 0.665]) of(cil(0.0052, 0.0052, 0.006, 6).rotateX(PI / 2), aco, x * 0.209, y, -0.167); for (let i = 0; i < 5; i++) of(caixaR(0.006, 0.007, 0.090, 0.002, 2), escuro, x * 0.2365, 0.345 + i * 0.017, 0.02); of(cil(0.078, 0.070, 0.030, 28).rotateZ(PI / 2), grafite, x * 0.246, 0.720, 0); }
-      for (let i = 0; i < 4; i++) of(caixaR(0.046, 0.0065, 0.008, 0.002, 2), escuro, -0.150, 0.330 + i * 0.015, -0.149); of(cil(0.010, 0.010, 0.010, 18).rotateX(PI / 2), laranja, 0.150, 0.352, -0.150); of(cil(0.007, 0.007, 0.010, 14).rotateX(PI / 2), latao, 0.118, 0.352, -0.150);
-      of(caixaR(0.30, 0.30, 0.050, 0.022, 4), grafite, 0, 0.585, 0.165); for (const x of [-0.07, 0.07]) of(cil(0.030, 0.030, 0.23, 18), aco, x, 0.585, 0.186);   // as baterias, nas costas
-      // o pescoço sanfonado e a cabeça
-      for (let i = 0; i < 4; i++) of(new T.TorusGeometry(0.058 - 0.003 * i, 0.0105, 10, 26).rotateX(PI / 2), borracha, 0, 0.792 + i * 0.019, 0); of(cil(0.045, 0.045, 0.09, 18), aco, 0, 0.822, 0);
-      of(caixaR(0.418, 0.316, 0.356, 0.075, 7), casca, 0, 1.020, 0); of(caixaR(0.372, 0.190, 0.040, 0.030, 5), grafite, 0, 1.040, -0.166); of(caixaR(0.344, 0.156, 0.030, 0.026, 5), vidro, 0, 1.040, -0.1765); of(caixaR(0.30, 0.012, 0.30, 0.005, 2), escuro, 0, 0.868, 0);
-      for (const x of [-1, 1]) { of(cil(0.056, 0.060, 0.026, 28).rotateZ(PI / 2), grafite, x * 0.214, 1.030, 0.01); of(cil(0.038, 0.042, 0.012, 24).rotateZ(PI / 2), laranja, x * 0.230, 1.030, 0.01); of(new T.TorusGeometry(0.050, 0.0042, 8, 30), aco, x * 0.085, 1.040, -0.1915); }
-      for (let i = 0; i < 5; i++) of(caixaR(0.10, 0.006, 0.008, 0.002, 2), escuro, 0, 0.898 + i * 0.012, -0.168 + 0.0012 * i);
-      of(caixaR(0.13, 0.014, 0.20, 0.006, 3), laranja, -0.02, 1.177, 0.01);
-      // a antena, só de um lado
-      of(cil(0.026, 0.030, 0.022, 18), grafite, 0.12, 1.180, 0); of(tubo([[0.12, 1.19, 0], [0.12, 1.25, 0.002], [0.1205, 1.31, 0.001], [0.12, 1.39, 0]], 0.0062, 14), borracha); for (let i = 0; i < 5; i++) of(new T.TorusGeometry(0.0085, 0.0028, 6, 14).rotateX(PI / 2), aco, 0.12, 1.205 + i * 0.009, 0); of(esf(0.034, 22, 16), laranja, 0.12, 1.4, 0);
-      of.pronta(g);
-      for (const o of p.olhos) { o.position.z = -0.1935; }
-      p.tela.position.z = -0.1668;
-      const direita = maoMecanica(p.braco, 1, laranja), esquerda = maoMecanica(p.ombroE, -1, laranja);
-      for (const o of [p.braco, p.ombroE]) o.traverse(m => { if (m.isMesh && m.material !== M.contorno) m.castShadow = m.receiveShadow = true; });
-      if (p.comBorda) {                           // a borda de destaque (só o robô que recebe o presente tem): em volta da silhueta do corpo novo
-        for (const c of p.cascas.splice(0)) c.parent.remove(c);
-        const pecas = []; g.traverse(m => { if (m.isMesh && m.material.isMeshStandardMaterial) pecas.push(m); });
-        for (const m of pecas) for (const [m2, ordem] of [[silhueta(), 900], [gordo(), 901]]) { const c = new T.Mesh(m.geometry, m2); c.renderOrder = ordem; c.layers.mask = m.layers.mask; c.userData.semMascara = true; m.add(c); p.cascas.push(c); }
-      }
-      return { direita, esquerda, laranja };
     }
 
     // ---------- as pessoas ----------

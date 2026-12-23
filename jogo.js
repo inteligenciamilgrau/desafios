@@ -4710,9 +4710,10 @@
 
     sombraNoChao(grupo, 0.4, 0.006);
     fazSombra(grupo);
-    const maos = casas ? casas.robo({ grupo, braco, ombroE, sobreAMao, cor, velhos: [claro, escuro, laranja], olhos, tela: telaDoPeito, cascas, comBorda }) : null;   // (o corpo realista, com as mãos de cinco dedos)
+    const pecas = { grupo, braco, ombroE, sobreAMao, cor, velhos: [claro, escuro, laranja], olhos, tela: telaDoPeito, cascas, comBorda };
+    const maos = casas ? casas.robo(pecas) : null;   // (o corpo realista, com as mãos de cinco dedos)
     cascas.forEach(c => { c.visible = false; });
-    return { grupo, braco, ombroE, escrever, sobreAMao, maos, contorno: { set visible(v) { cascas.forEach(c => { c.visible = v; }); } } };
+    return { grupo, braco, ombroE, escrever, sobreAMao, maos, pecas, contorno: { set visible(v) { cascas.forEach(c => { c.visible = v; }); } } };
   }
 
   // ---------- pessoa (desafios 3 a 6 e o coletivo) ----------
@@ -7130,7 +7131,7 @@
         acordar: () => acordarDesenho(0, true),
       });
       realista.campo(g);
-      realista.vestirRobo(robo, bracoDireito, eu.ombroE);
+      realista.vestirRobo(eu.pecas);
       return;
     }
     camera.far = 200; voador.far = 340;
