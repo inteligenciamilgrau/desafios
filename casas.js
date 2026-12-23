@@ -356,9 +356,15 @@
         // desenhada de novo sem cor, para marcar os pontos da tela em que a pessoa está, e depois um pouco mais gorda, que só aparece fora deles.
         if (!/sobrancelha|cilios/.test(n)) for (const [m2, ordem] of n === 'olhos' ? [[silhueta(), 900]] : [[silhueta(n === 'cabelo' && mat.map), 900], [gordo(n === 'cabelo' && mat.map, noCaixa), 901]]) { const c = new T.SkinnedMesh(geo, m2); c.bind(esqueleto, new T.Matrix4()); c.boundingSphere = EM_VOLTA; c.visible = false; c.renderOrder = ordem; c.userData.semMascara = true; corpo.add(c); cascas.push(c); }
       }
+      let erguido = null;
+      if (nome === 'mulher' && cidade) {         // a dor de cabeça: a mão esquerda na testa, com os dedos juntos e encostados nela (os lugares são contados da cabeça já baixa, como ela fica com dor)
+        const h = V(...d.ossos.find(o => o.n === 'head').p), n = V(...d.ossos.find(o => o.n === 'neck_01').p), q1 = new T.Quaternion().setFromEuler(new T.Euler(-0.04, 0, 0)), q2 = q1.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(-0.10, 0, 0.07))), h2 = h.clone().sub(n).applyQuaternion(q1).add(n), rosto = (x, y, z) => V(x, y, z).applyQuaternion(q2).add(h2);
+        cidade.mover(O, d, 'l', rosto(-0.045, 0.067, -0.110), V(0.92, 0.32, -0.22).applyQuaternion(q2), V(0, 1, 0), V(-0.6, -1, -0.6), { index: rosto(0.022, 0.090, -0.101), middle: rosto(0.028, 0.076, -0.104), ring: rosto(0.024, 0.062, -0.108), pinky: rosto(0.010, 0.050, -0.111), thumb: rosto(-0.036, 0.112, -0.088) });
+        erguido = {}; for (const o of d.ossos) if (/_l$/.test(o.n) && o.n !== 'foot_l') { erguido[o.n] = O[o.n].quaternion.clone(); O[o.n].quaternion.identity(); }
+      }
       const posto = violao && violao(corpo, O, d);
       if (Array.isArray(posto)) for (const m of posto) for (const [m2, ordem] of [[silhueta(), 900], [gordo(null, noCaixa), 901]]) { const c = new T.Mesh(m.geometry, m2); c.visible = false; c.renderOrder = ordem; c.userData.semMascara = true; m.add(c); cascas.push(c); }   // (o que ele veste por cima também entra na silhueta: o chapéu do padeiro)
-      return { grupo, corpo, O, d, comRosto, contorno: { set visible(v) { for (const c of cascas) c.visible = v; } } };
+      return { grupo, corpo, O, d, comRosto, erguido, contorno: { set visible(v) { for (const c of cascas) c.visible = v; } } };
     }
     // O chapéu do padeiro: a faixa lisa em volta da cabeça e o pano pregueado, que cai um pouco para o lado. Vai preso à cabeça.
     function chapeuDePadeiro(corpo, O, d) {
@@ -389,18 +395,18 @@
     }
     // A mesma vida do desenho simples: respira, pisca, olha em volta ou para quem chega perto, tamborila os dedos, bate o pé, sorri.
     function animarPessoa(p, tipo) {
-      const O = p.O, fase = (tipo === 'mulher' ? 3 : tipo === 'violeiro' ? 9 : 14) + Math.random() * 3, violeiro = tipo === 'violeiro', er = p.d.erguido, q0 = new T.Quaternion(), qe = new T.Quaternion(), euler = new T.Euler(); let olhar = 0, alivio = 0, riso = 0, antes = null;
+      const O = p.O, fase = (tipo === 'mulher' ? 3 : tipo === 'violeiro' ? 9 : 14) + Math.random() * 3, violeiro = tipo === 'violeiro', er = p.erguido, q0 = new T.Quaternion(), qe = new T.Quaternion(), euler = new T.Euler(); let olhar = 0, alivio = 0, riso = 0, antes = null;
       return (t, perto, feliz) => {
         const k = 1 - exp(-min(0.1, antes === null ? 0 : max(0, t - antes)) * 4.5); antes = t; alivio += ((feliz ? 1 : 0) - alivio) * k * 0.6; riso += ((feliz || violeiro ? 1 : 0) - riso) * k;
         const ar = sin(t * 1.5 + fase); O.spine_02.scale.set(1 + 0.006 * ar, 1 + 0.004 * ar, 1 + 0.014 * ar);
         const quer = perto ? entre(Math.atan2(-perto.x, -perto.z), -0.95, 0.95) : 0.24 * sin(t * 0.37 + fase); olhar += (quer - olhar) * k;
-        const dor = er ? 1 - alivio : 0, vira = olhar * (1 - 0.65 * dor);
-        O.neck_01.rotation.set(-0.04 * dor, vira * 0.4, 0); O.head.rotation.set(0.03 * sin(t * 0.53 + fase) - 0.10 * dor - (violeiro ? 0.12 : 0), vira * 0.6, 0.07 * dor + (violeiro ? 0.06 * sin(t * PI / 0.8) : 0));
+        const dor = er ? 1 - alivio : 0, vira = olhar * (1 - 0.95 * dor);
+        O.neck_01.rotation.set(-0.04 * dor, vira * 0.4, 0); O.head.rotation.set(0.03 * (1 - 0.8 * dor) * sin(t * 0.53 + fase) - 0.10 * dor - (violeiro ? 0.12 : 0), vira * 0.6, 0.07 * dor + (violeiro ? 0.06 * sin(t * PI / 0.9) : 0));
         const pisca = (t + fase) % 4.3 < 0.14 ? 1 : dor * 0.45; for (const s of p.comRosto) { s.morphTargetInfluences[0] = pisca; s.morphTargetInfluences[1] = 0.75 * riso; }
-        const bate = !feliz && (t + fase * 2) % 9 < 1.4; ['index_01_r', 'middle_01_r', 'ring_01_r', 'pinky_01_r'].forEach((n, i) => { O[n].rotation.x = violeiro ? 0.25 * sin(t * PI / 0.2 + i) : bate ? 0.20 * max(0, sin(t * 14 - i * 0.7)) : 0; });
-        O.foot_l.rotation.x = violeiro ? 0.24 * max(0, sin(t * PI / 0.4)) : (t + fase) % 13 < 2.2 ? 0.28 * max(0, sin(t * 9)) : 0;
-        if (violeiro) { O.lowerarm_r.quaternion.setFromEuler(euler.set(0.10 * sin(t * PI / 0.2), 0, 0.03 * sin(t * PI / 0.2))); if (O.lowerarm_r.userData.base) O.lowerarm_r.quaternion.premultiply(O.lowerarm_r.userData.base); }
-        if (er) for (const n of ['upperarm_l', 'lowerarm_l', 'hand_l']) { qe.set(...er[n]); q0.identity().slerp(qe, 1 - suave(alivio)); if (n === 'hand_l') q0.multiply(qe.setFromEuler(euler.set(0.05 * sin(t * 1.7) * dor, 0, 0.06 * sin(t * 2.3) * dor))); O[n].quaternion.copy(q0); }
+        const bate = !feliz && (t + fase * 2) % 9 < 1.4; ['index_01_r', 'middle_01_r', 'ring_01_r', 'pinky_01_r'].forEach((n, i) => { if (violeiro) O[n].quaternion.setFromAxisAngle(O[n].userData.eixo, 0.16 * sin(t * PI / 0.15 - i * 0.9)).multiply(O[n].userData.base); else O[n].rotation.x = bate ? 0.20 * max(0, sin(t * 14 - i * 0.7)) : 0; });
+        O.foot_l.rotation.x = violeiro ? 0.24 * max(0, sin(t * PI / 0.3)) : (t + fase) % 13 < 2.2 ? 0.28 * max(0, sin(t * 9)) : 0;
+        if (violeiro) { O.lowerarm_r.quaternion.setFromEuler(euler.set(0.05 * sin(t * PI / 0.3), 0, 0.02 * sin(t * PI / 0.3))); if (O.lowerarm_r.userData.base) O.lowerarm_r.quaternion.premultiply(O.lowerarm_r.userData.base); }
+        if (er) for (const n in er) { qe.copy(er[n]); q0.identity().slerp(qe, 1 - suave(alivio)); if (n === 'hand_l') q0.multiply(qe.setFromEuler(euler.set(0, 0, 0.045 * sin(t * 2.3) * dor))); O[n].quaternion.copy(q0); }
       };
     }
 

@@ -382,16 +382,40 @@ if (window.casasPartes) window.casasPartes.cidade = F => {
     for (const s of [-1, 1]) { nova(cab, esf(0.0040, 12, 8), d.olho, s * 0.0180, 0.004, -0.008); nova(cab, esf(0.0021, 8, 6), CASCO, s * 0.0205, 0.004, -0.0085); nova(p, cil(0.0032, 0.0028, 0.048, 8), d.pe, s * 0.018, 0.026, 0.012); for (const a of [-0.5, 0, 0.5, PI]) nova(p, cil(0.0022, 0.0016, a === PI ? 0.013 : 0.022, 6).rotateX(-PI / 2).translate(0, 0, a === PI ? -0.0065 : -0.011).rotateY(a), d.pe, s * 0.018, 0.0035, 0.012); }
     asas.forEach((o, i) => { for (const m of [...o.children]) o.remove(m); const m = nova(o, d.asa, PENA, 0, 0, -0.01); if (!i) m.scale.x = -1; });
   }
+  // O braço que chega a um lugar, com a mão e os dedos postos nele: serve para quem toca violão e para quem leva a mão à testa.
+  // Põe o nó do dedo do meio em `no`, com a mão apontada para `f` e o indicador para o lado `s`; o cotovelo vai para o lado de `polo`.
+  // (`pontas`: onde fica a ponta de cada dedo)
+  function mover(O, d, l, no, f, s, polo, pontas) {
+    const P = n => V(...d.ossos.find(o => o.n === n).p), Q = () => new T.Quaternion(), dir = (p, q) => q.clone().sub(p).normalize(), reto = (v, u) => v.addScaledVector(u, -v.dot(u)).normalize();
+    const base = (f, s) => { f = f.clone().normalize(); s = reto(s.clone(), f); return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(f, s, V().crossVectors(f, s))); };
+    const S = P('upperarm_' + l), C = P('lowerarm_' + l), H = P('hand_' + l), M = P('middle_01_' + l), L1 = S.distanceTo(C), L2 = C.distanceTo(H), f0 = dir(H, M), s0 = reto(P('index_01_' + l).sub(P('pinky_01_' + l)), f0), palma = V().crossVectors(f0, s0).multiplyScalar(l === 'l' ? 1 : -1);
+    const alvo = no.clone().addScaledVector(f.clone().normalize(), -H.distanceTo(M)), r = alvo.clone().sub(S), D = min(r.length(), L1 + L2 - 0.003); r.normalize(); reto(polo, r);
+    const a = (L1 * L1 - L2 * L2 + D * D) / (2 * D), C2 = S.clone().addScaledVector(r, a).addScaledVector(polo, sqrt(max(0, L1 * L1 - a * a))), H2 = S.clone().addScaledVector(r, D);
+    const q1 = Q().setFromUnitVectors(dir(S, C), dir(S, C2)), qm = base(f, s).multiply(base(f0, s0).invert()), d1 = dir(C, H).applyQuaternion(q1), q2 = Q().setFromUnitVectors(d1, dir(C2, H2)).multiply(q1);
+    { const e = dir(C2, H2), t = qm.clone().multiply(q2.clone().invert()), k = 2 * Math.atan2(V(t.x, t.y, t.z).dot(e), t.w); q2.premultiply(Q().setFromAxisAngle(e, Math.atan2(sin(k), cos(k)) * 0.5)); }   // (o antebraço divide com o pulso o giro da mão)
+    O['upperarm_' + l].quaternion.copy(q1); O['lowerarm_' + l].quaternion.copy(q1.clone().invert().multiply(q2)); O['lowerarm_' + l].userData.base = O['lowerarm_' + l].quaternion.clone(); O['hand_' + l].quaternion.copy(q2.clone().invert().multiply(qm));
+    // Cada dedo dobra nas três juntas até a ponta chegar ao lugar dela, começando de solto e sem dobrar para trás.
+    for (const [dedo, ponta] of Object.entries(pontas)) {
+      const nos = [1, 2, 3].map(i => `${dedo}_0${i}_${l}`), p = nos.map(P), polegar = dedo === 'thumb'; p.push(p[2].clone().addScaledVector(dir(p[1], p[2]), polegar ? 0.026 : 0.021));
+      const quer = ponta.clone().sub(H2).applyQuaternion(qm.clone().invert()).add(H), eixo = p.slice(0, 3).map((q, i) => V().crossVectors(dir(q, p[i + 1]), polegar ? s0.clone().negate().addScaledVector(palma, 0.5) : palma).normalize()), lado = polegar ? f0 : palma;
+      const giros = v => [Q().setFromAxisAngle(lado, v[1]).multiply(Q().setFromAxisAngle(eixo[0], v[0])), Q().setFromAxisAngle(eixo[1], v[2]), Q().setFromAxisAngle(eixo[2], polegar ? v[3] : v[2] * 0.6)];
+      const custo = v => { const q = Q(), t = p[0].clone(); giros(v).forEach((r, i) => { q.multiply(r); t.add(p[i + 1].clone().sub(p[i]).applyQuaternion(q)); }); return t.distanceToSquared(quer) + 2e-6 * (v[0] * v[0] + 4 * v[1] * v[1] + (v[2] - 0.6) ** 2 + (v[3] - 0.3) ** 2); };
+      const faixa = polegar ? [[-0.7, 0.9], [-1.4, 1.4], [-0.1, 1.0], [-0.2, 1.1]] : [[-0.5, 1.5], [-0.3, 0.3], [0.05, 1.75], [0, 0]], v = [0.3, 0, 0.6, polegar ? 0.3 : 0]; let c = custo(v);
+      for (let passo = 0.4; passo > 0.004; passo *= 0.6) for (let n = 0; n < 6; n++) for (let i = 0; i < 4; i++) for (const e of [-passo, passo]) { const w = v.slice(); w[i] = min(faixa[i][1], max(faixa[i][0], w[i] + e)); const k = custo(w); if (k < c) { c = k; v[i] = w[i]; } }
+      giros(v).forEach((q, i) => { O[nos[i]].quaternion.copy(q); O[nos[i]].userData.base = q; O[nos[i]].userData.eixo = eixo[i]; });
+    }
+  }
+
   // O violão, no colo de quem toca, com o braço na altura da mão esquerda.
-  // (a boca do violão fica em `boca`, e o braço dele passa pela mão esquerda; o braço direito é dobrado por cima da caixa, com os dedos nas cordas)
+  // (a boca do violão fica em `boca`. Os dois braços são dobrados até as mãos chegarem nele: a direita dele por cima da caixa, com os dedos
+  //  nas cordas, entre a boca e o cavalete; a esquerda por baixo do braço do violão, com o polegar atrás e as pontas dos dedos nas cordas)
   function violao(corpo, O, d) {
     const E = 1.9, boca = V(-0.02, 0.905, -0.150), mao = V(-0.465, 1.055, -0.262), y = mao.clone().sub(boca).normalize(), z = V(0.05, 0.12, -1), x = V().crossVectors(y, z).normalize(); z.crossVectors(x, y);
     const g = por('violao', corpo, 0, 0, 0, 0, E); g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); g.position.copy(boca).addScaledVector(y, -0.17 * E);
-    const P = n => V(...d.ossos.find(o => o.n === n).p), base = (f, s) => { f.normalize(); s.addScaledVector(f, -s.dot(f)).normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(f, s, V().crossVectors(f, s))); };
-    const S = P('upperarm_r'), C = P('lowerarm_r'), H = P('hand_r'), L1 = S.distanceTo(C), L2 = C.distanceTo(H), f = V(-0.80, -0.50, -0.02), s = V(-0.5, 0.8, 0), alvo = boca.clone().addScaledVector(z, 0.062).addScaledVector(f.clone().normalize(), -0.135), rumo = alvo.clone().sub(S), D = min(rumo.length(), L1 + L2 - 0.003); rumo.normalize();
-    const polo = V(1, 0.30, -0.35); polo.addScaledVector(rumo, -polo.dot(rumo)).normalize(); const a = (L1 * L1 - L2 * L2 + D * D) / (2 * D), C2 = S.clone().addScaledVector(rumo, a).addScaledVector(polo, sqrt(max(0, L1 * L1 - a * a))), H2 = S.clone().addScaledVector(rumo, D), dir = (p, q) => q.clone().sub(p).normalize();
-    const q1 = new T.Quaternion().setFromUnitVectors(dir(S, C), dir(S, C2)), q2 = new T.Quaternion().setFromUnitVectors(dir(C, H), dir(C2, H2)), qm = base(f, s).multiply(base(P('middle_01_r').sub(H), P('index_01_r').sub(P('pinky_01_r'))).invert());
-    O.upperarm_r.quaternion.copy(q1); O.lowerarm_r.userData.base = q1.clone().invert().multiply(q2); O.lowerarm_r.quaternion.copy(O.lowerarm_r.userData.base); O.hand_r.quaternion.copy(q2.clone().invert().multiply(qm));
+    const rumo = (a, b, c) => V().addScaledVector(x, a).addScaledVector(y, b).addScaledVector(z, c), lugar = (a, b, c) => rumo(a, b, c).add(g.position);   // (no violão: a = para o lado das cordas finas, b = ao longo do braço, c = para a frente, em metros)
+    const N = 0.350 * E, F = 0.050, B = 0.122 * E;
+    mover(O, d, 'l', lugar(0.052, N, 0.032), rumo(-0.45, 0.10, 0.85), rumo(0, 1, 0.1), V(-0.7, -1, 0.3), { index: lugar(-0.012, N + 0.034, F), middle: lugar(0.000, N + 0.010, F), ring: lugar(0.011, N - 0.012, F), pinky: lugar(0.022, N - 0.034, F + 0.006), thumb: lugar(-0.008, N + 0.012, 0.000) });
+    mover(O, d, 'r', lugar(-0.020, B, 0.098), rumo(0.85, 0.45, -0.10), rumo(-0.4, 1, 0), V(1, 0.30, -0.35), { index: lugar(0.014, B + 0.030, F + 0.002), middle: lugar(0.024, B + 0.012, F + 0.002), ring: lugar(0.034, B - 0.006, F + 0.003), pinky: lugar(0.042, B - 0.024, F + 0.010), thumb: lugar(-0.026, B + 0.062, F + 0.003) });
   }
 
   // ---------- a água e as pedras (a hidrelétrica e a cachoeira) ----------
@@ -642,5 +666,5 @@ if (window.casasPartes) window.casasPartes.cidade = F => {
     salas.vestir(g); g.traverse(m => { if (m.isMesh && m.material.isMeshStandardMaterial && !m.material.transparent && m.material !== M.teto) m.receiveShadow = true; });
     lampada.shadow.radius = 2; lampada.shadow.normalBias = 0.045; lampada.shadow.bias = -0.0036;   // (rente às superfícies compridas, a sombra da lâmpada fazia listras)
   }
-  return { preparar, ambiente, antes, hora, pronta, violao, cachorro, pombo, carro, telhado, poste, banco, get C() { return C; }, comodos };
+  return { preparar, ambiente, antes, hora, pronta, violao, mover, cachorro, pombo, carro, telhado, poste, banco, get C() { return C; }, comodos };
 };

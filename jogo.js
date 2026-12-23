@@ -332,7 +332,7 @@
   const som = (() => {
     const CHAVE = 'espelho.som', ouvinte = { x: 0, z: 0 }, ultimo = {}, cordas = {};
     const NIVEIS = 'espelho.volumes', nivel = { musica: 0.5, efeitos: 1 }, MUSICA_NO_MAXIMO = 0.3;   // (de 0 a 1, o que as réguas da página dizem; e quanto vale a música com a régua no fim)
-    let ctx = null, saida = null, efeitos = null, ruidoBase = null, ligado = true, violao = null, chuva = null, proxima = 0, batida = 0;
+    let ctx = null, saida = null, efeitos = null, ruidoBase = null, ligado = true, violao = null, chuva = null, comeco = 0, batida = 0;
     try { ligado = localStorage.getItem(CHAVE) !== 'desligado'; } catch (e) { }
     try {
       const guardados = JSON.parse(localStorage.getItem(NIVEIS)) || {};
@@ -475,43 +475,83 @@
         : ok ? 'tique' : '';
       if (nome) efeito(nome, onde);
     }
-    // Uma corda dedilhada (Karplus-Strong): um punhado de ruído que roda em círculo e vai amaciando.
-    function corda(freq) {
-      if (cordas[freq]) return cordas[freq];
-      const sr = ctx.sampleRate, n = Math.round(sr / freq), total = Math.round(sr * 1.7), b = ctx.createBuffer(1, total, sr), d = b.getChannelData(0), linha = new Float32Array(n);
+    // Uma corda dedilhada (Karplus-Strong): um punhado de ruído que roda em círculo e vai amaciando. O som é o
+    // de um violão flamenco: ataque estalado e corda que se cala depressa. (`numero`: a nota, em semitons; 69 é o lá de 440)
+    function corda(numero) {
+      if (cordas[numero]) return cordas[numero];
+      const freq = 440 * 2 ** ((numero - 69) / 12), sr = ctx.sampleRate, n = Math.floor(sr / freq + 0.5), total = Math.round(sr * 1.7), b = ctx.createBuffer(1, total, sr), d = b.getChannelData(0), linha = new Float32Array(n);
       for (let i = 0; i < n; i++) linha[i] = Math.random() * 2 - 1;
-      for (let i = 1; i < n; i++) linha[i] = 0.5 * linha[i] + 0.5 * linha[i - 1];      // (menos brilho: corda de náilon)
+      for (let v = 0; v < 3; v++) for (let i = 1; i < n; i++) linha[i] = 0.5 * linha[i] + 0.5 * linha[i - 1];   // (menos brilho: corda de náilon)
+      const toque = Math.max(1, Math.round(n * 0.13)), crua = linha.slice(); let forca = 0;   // (tocada perto do cavalete, onde o som é mais seco)
+      for (let i = 0; i < n; i++) { linha[i] = crua[i] - 0.6 * crua[(i + n - toque) % n]; forca += linha[i] ** 2; }
+      forca = 0.36 / Math.sqrt(forca / n); for (let i = 0; i < n; i++) linha[i] *= forca;      // (todas as notas com a mesma força)
+      const perde = 0.5 * Math.min(0.9985, 0.001 ** (1 / (freq * 2.6)));                       // (a nota some em uns 2 segundos e meio, a grave e a aguda)
       for (let i = 0, p = 0; i < total; i++) {
         const q = (p + 1) % n;
         d[i] = linha[p] * Math.min(1, (total - i) / (sr * 0.25));
-        linha[p] = (linha[p] + linha[q]) * 0.4985;
+        linha[p] = (linha[p] + linha[q]) * perde;
         p = q;
       }
-      return cordas[freq] = b;
+      b.afina = freq * (n - 0.5) / sr;                                                         // (a volta tem um número inteiro de amostras: o resto do tom se acerta na velocidade)
+      return cordas[numero] = b;
     }
-    // A música do violeiro, dedilhada, sem fim, em lá menor. Ele alterna duas progressões: a
-    // Romanesca (dó, sol, lá menor e mi: uma volta com o mi menor, a outra com o mi maior) e a
-    // cadência andaluza (lá menor, sol, fá, mi), duas voltas de cada. `volume` (0 a 1): quanto se
-    // ouve dela de onde está quem ouve; com 0 ela para, e continua quando alguém chega perto.
-    const DO = [131, 165, 196, 262, 330], SOL = [98, 147, 196, 247, 392], LA_MENOR = [110, 165, 220, 262, 330], MI_MENOR = [82, 165, 196, 247, 330], MI = [82, 165, 208, 247, 330], FA = [87, 175, 220, 262, 349];   // (as cordas de cada acorde, da mais grave para a mais aguda)
-    const VOLTAS = [[DO, SOL, LA_MENOR, MI_MENOR], [DO, SOL, LA_MENOR, MI], [LA_MENOR, SOL, FA, MI], [LA_MENOR, SOL, FA, MI]];
-    const DEDILHADO = [0, 2, 3, 4, 1, 3, 4, 3], TEMPO = 0.2;
+    // O golpe: a batida dos dedos no tampo.
+    function golpe() {
+      if (cordas.golpe) return cordas.golpe;
+      const sr = ctx.sampleRate, total = Math.round(sr * 0.16), b = ctx.createBuffer(1, total, sr), d = b.getChannelData(0);
+      for (let i = 0, r = 0; i < total; i++) { const t = i / sr; r += ((Math.random() * 2 - 1) - r) * 0.35; d[i] = 0.8 * r * Math.exp(-t * 90) + 0.5 * Math.sin(2 * Math.PI * 175 * t) * Math.exp(-t * 38) + 0.25 * Math.sin(2 * Math.PI * 390 * t) * Math.exp(-t * 60); }
+      return cordas.golpe = b;
+    }
+    // A música do violeiro: um toque flamenco, à moda da Andaluzia, sem fim, no modo de mi (mi, fá, sol sustenido, lá, si, dó, ré).
+    // O compasso é o da bulería e da soleá, de 12 tempos, com o peso no 12, no 3, no 6, no 8 e no 10, e quase toda volta desce pela
+    // cadência andaluza (lá menor, sol, fá, mi) e fecha em mi no tempo 10, com um golpe no tampo. Os compassos se alternam: rasgueados
+    // (a mão que abre em leque sobre as cordas), picados (a escala corrida), a malaguenha no polegar e o trêmulo.
+    // `musica(volume)` (0 a 1): quanto se ouve dela de onde está quem ouve; com 0 ela para, e continua quando alguém chega perto.
+    const ACORDES = { E: [40, 47, 52, 56, 59, 64], F: [41, 48, 53, 57, 59, 64], G: [43, 47, 50, 55, 59, 64], A: [45, 52, 57, 60, 64], C: [48, 52, 55, 60, 64], b: [40, 47, 52, 56, 62, 65] };   // (as cordas de cada acorde, da grave para a aguda; o fá e o sol ficam com as cordas soltas de cima, como no flamenco; b: o mi com a nona menor)
+    const TEMPO = 0.3, FALSETA = (() => {
+      const eventos = []; let compasso = 0;                                                   // (cada evento: quando, em segundos; a nota, ou 'golpe'; a força; e quando a mão cala a corda)
+      const poe = (t, nota, forca, dura = 1.5) => eventos.push([(compasso * 12 + t) * TEMPO, nota, forca, dura]);
+      const batida = (t, acorde, forca, dura = 1.1, sobe = false, cordasDe = 0) => { const c = ACORDES[acorde].slice(cordasDe); if (sobe) c.reverse(); c.forEach((n, i) => poe(t + i * 0.030, n, forca * (sobe ? 1 - i * 0.12 : 0.8 + i * 0.05), dura)); };
+      const leque = (t, acorde, forca) => { for (let i = 0; i < 4; i++) batida(t + i * 0.25, acorde, forca * (0.5 + 0.14 * i), 0.13, false, 2); };   // (o rasgueado: um dedo atrás do outro, crescendo até o tempo seguinte)
+      const rasgueado = (tempos, fim) => {
+        for (let t = 0; t < 12; t++) {
+          const a = tempos[t]; if (a === '-') continue;
+          if ([0, 3, 6, 8, 10].includes(t)) { batida(t, a, t === 10 ? 0.62 : 0.52, t === 10 ? 1.4 : 0.42); if (t === 0 || t === 10) poe(t, 'golpe', 0.5); }
+          else if ([2, 5, 9].includes(t)) leque(t, a, 0.42);
+          else { batida(t, a, 0.26, 0.10, false, 2); batida(t + 0.5, a, 0.24, 0.12, true, 2); }
+        }
+        if (fim) { poe(11, 'golpe', 0.32); poe(11.5, 'golpe', 0.4); }
+        compasso++;
+      };
+      const picado = (notas, passo, baixos) => { notas.forEach((n, i) => { if (n) poe(i * passo, n, i % 2 ? 0.62 : 0.8, 0.34); }); for (const [t, n] of baixos) poe(t, n, 0.62, 0.8); batida(10, 'E', 0.6, 1.3); poe(10, 'golpe', 0.5); poe(11, 'golpe', 0.28); compasso++; };
+      const malaguenha = grave => { grave.forEach((n, i) => { poe(i * 0.5, n, i % 2 ? 0.7 : 0.9, 0.5); if (i % 2) poe(i * 0.5 + 0.25, 64, 0.34, 0.4); }); batida(10, 'E', 0.6, 1.3); poe(10, 'golpe', 0.5); compasso++; };
+      const tremulo = (canto, acordes) => { canto.forEach((n, t) => { const c = ACORDES[acordes[t]]; poe(t, c[t % 3 === 0 ? 0 : 1 + t % 3], 0.6, 1.2); for (let k = 1; k < 5; k++) poe(t + k / 5, n, 0.38 + 0.05 * k, 0.5); }); compasso++; };
+      const desce = 'AAAGGGFFFFEE', volta = 'EEEFFFGGFFE-', cai = 'AAAGGGFFFbE-', claro = 'CCCGGGFFFFE-';
+      rasgueado(volta); rasgueado(cai, true);
+      picado([76, 74, 72, 71, 74, 72, 71, 69, 72, 71, 69, 67, 71, 69, 67, 65, 65, 64, 62, 59], 0.5, [[0, 45], [3, 43], [6, 41]]);
+      rasgueado(cai);
+      malaguenha([52, 53, 52, 50, 52, 53, 56, 57, 56, 53, 52, 53, 52, 50, 48, 50, 48, 47, 45, 47]);
+      rasgueado(claro, true);
+      tremulo([76, 76, 77, 74, 74, 76, 72, 72, 74, 72, 71, 71], desce); tremulo([72, 72, 74, 71, 71, 72, 69, 69, 71, 69, 68, 68], desce);
+      picado([64, 65, 68, 69, 71, 72, 74, 72, 71, 72, 71, 69, 68, 69, 68, 65, 68, 65, 64, 62], 0.5, [[0, 40], [3, 41], [6, 45], [8, 41]]);
+      rasgueado(volta); rasgueado(cai, true);
+      eventos.sort((a, b) => a[0] - b[0]);
+      return { eventos, dura: compasso * 12 * TEMPO };
+    })();
     function musica(volume) {
       if (!ctx || ctx.state !== 'running') return;
       if (!violao) { violao = ctx.createGain(); violao.gain.value = 0; violao.connect(saida); }
-      const v = ligado ? volume : 0, agora = ctx.currentTime;
+      const v = ligado ? volume : 0, agora = ctx.currentTime, { eventos, dura } = FALSETA;
       violao.gain.setTargetAtTime(v * MUSICA_NO_MAXIMO * nivel.musica, agora, 0.25);
       if (v <= 0.001) return;
-      if (proxima < agora) proxima = agora + 0.05;
-      while (proxima < agora + 0.25) {
-        const acorde = VOLTAS[Math.floor(batida / 64) % VOLTAS.length][Math.floor(batida / 16) % 4], i = batida % 8;   // (16 notas em cada acorde, 4 acordes em cada volta)
-        const f = ctx.createBufferSource(), g = ctx.createGain();
-        f.buffer = corda(acorde[DEDILHADO[i]]);
-        g.gain.value = i % 4 === 0 ? 0.95 : 0.55;
+      if (comeco + eventos[batida][0] < agora) comeco = agora + 0.05 - eventos[batida][0];     // (parou, ou a página ficou escondida: continua de onde estava)
+      while (comeco + eventos[batida][0] < agora + 0.25) {
+        const [t, nota, forca, cala] = eventos[batida], quando = comeco + t + Math.random() * 0.006, f = ctx.createBufferSource(), g = ctx.createGain();
+        if (nota === 'golpe') f.buffer = golpe(); else { f.buffer = corda(nota); f.playbackRate.value = f.buffer.afina; }
+        g.gain.setValueAtTime(forca * (0.92 + Math.random() * 0.16), quando); g.gain.setTargetAtTime(0, quando + cala, 0.05);
         f.connect(g); g.connect(violao);
-        f.start(proxima);
-        proxima += TEMPO * (0.97 + Math.random() * 0.06);
-        batida++;
+        f.start(quando); f.stop(quando + cala + 0.4);
+        if (++batida === eventos.length) { batida = 0; comeco += dura; }
       }
     }
     // O chiado da chuva. `volume` (0 a 1): quanto chove, já descontado o telhado de quem ouve de dentro de casa.
@@ -4877,12 +4917,12 @@
       const quer = perto ? Math.max(-0.95, Math.min(0.95, Math.atan2(-perto.x, -perto.z))) : 0.24 * Math.sin(t * 0.37 + fase);
       olhar += (quer - olhar) * k;
       const dor = mulher ? 1 - alivio : 0;                                                     // (com a mão na testa, a cabeça fica baixa e quase não vira)
-      cabeca.rotation.set(0.04 * Math.sin(t * 0.53 + fase) + 0.12 * dor - (violeiro ? 0.1 : 0), olhar * (1 - 0.65 * dor), 0.1 * dor + (violeiro ? 0.07 * Math.sin(t * Math.PI / 0.8) : 0));   // (o violeiro balança a cabeça com a música)
+      cabeca.rotation.set(0.04 * Math.sin(t * 0.53 + fase) + 0.12 * dor - (violeiro ? 0.1 : 0), olhar * (1 - 0.65 * dor), 0.1 * dor + (violeiro ? 0.07 * Math.sin(t * Math.PI / 0.9) : 0));   // (o violeiro balança a cabeça com a música)
       const aberto = (t + fase) % 4.3 < 0.13 ? 0.12 : 1;                                       // pisca
       for (const olho of olhos) olho.scale.y = aberto;
       const dedos = !feliz && (t + fase * 2) % 9 < 1.4 ? Math.max(0, Math.sin(t * 14)) : 0;    // tamborila os dedos
       if (maoDireita) maoDireita.position.y = (caixa ? 0.805 : 0.69) + 0.016 * dedos;
-      pes[0].rotation.x = violeiro ? 0.24 * Math.max(0, Math.sin(t * Math.PI / 0.4)) : (t + fase) % 13 < 2.2 ? 0.3 * Math.max(0, Math.sin(t * 9)) : 0;   // bate o pé (o violeiro, no compasso)
+      pes[0].rotation.x = violeiro ? 0.24 * Math.max(0, Math.sin(t * Math.PI / 0.3)) : (t + fase) % 13 < 2.2 ? 0.3 * Math.max(0, Math.sin(t * 9)) : 0;   // bate o pé (o violeiro, no compasso)
       if (eixoDoDedilhado) antebraco.quaternion.setFromAxisAngle(eixoDoDedilhado, 0.2 * Math.sin(t * Math.PI / 0.2)).multiply(erguido);      // dedilha
       else if (antebraco) {                                                                    // esfrega a testa; sem dor, o braço desce para a poltrona
         esfrega.setFromEuler(giroDaEsfrega.set(0.05 * Math.sin(t * 1.7) * dor, 0, 0.06 * Math.sin(t * 2.3) * dor));
