@@ -331,7 +331,9 @@
   // (o que acontece no jogo, os bichos e a chuva).
   const som = (() => {
     const CHAVE = 'espelho.som', ouvinte = { x: 0, z: 0 }, ultimo = {}, cordas = {};
-    const NIVEIS = 'espelho.volumes', nivel = { musica: 0.5, efeitos: 1 }, MUSICA_NO_MAXIMO = 0.3;   // (de 0 a 1, o que as réguas da página dizem; e quanto vale a música com a régua no fim)
+    // (nos desafios dos zumbis as réguas são outras, guardadas à parte: as duas começam no meio, que é o volume bom de ouvir, e FORCA diz quanto vale cada uma no fim)
+    const ZUMBIS = !!window.terror, FORCA = ZUMBIS ? { musica: 0.1, efeitos: 0.5 } : { musica: 1, efeitos: 1 };
+    const NIVEIS = ZUMBIS ? 'espelho.volumes.zumbis' : 'espelho.volumes', nivel = { musica: 0.5, efeitos: ZUMBIS ? 0.5 : 1 }, MUSICA_NO_MAXIMO = 0.3;   // (de 0 a 1, o que as réguas da página dizem; e quanto vale a música com a régua no fim)
     let ctx = null, saida = null, efeitos = null, ruidoBase = null, ligado = true, violao = null, chuva = null, comeco = 0, batida = 0, medo = null;
     try { ligado = localStorage.getItem(CHAVE) !== 'desligado'; } catch (e) { }
     try {
@@ -346,7 +348,7 @@
       try {
         ctx = new Contexto();
         saida = ctx.createGain(); saida.gain.value = 0.5; saida.connect(ctx.destination);
-        efeitos = ctx.createGain(); efeitos.gain.value = nivel.efeitos; efeitos.connect(saida);   // (os efeitos e a chuva passam por aqui; a música vai direto, com o volume dela)
+        efeitos = ctx.createGain(); efeitos.gain.value = nivel.efeitos * FORCA.efeitos; efeitos.connect(saida);   // (os efeitos e a chuva passam por aqui; a música vai direto, com o volume dela)
         ruidoBase = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
         const d = ruidoBase.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -576,7 +578,7 @@
       if (!(qual in nivel) || !Number.isFinite(valor)) return;
       nivel[qual] = Math.max(0, Math.min(1, valor));
       try { localStorage.setItem(NIVEIS, JSON.stringify(nivel)); } catch (e) { }
-      if (qual === 'efeitos' && efeitos) efeitos.gain.setTargetAtTime(nivel.efeitos, ctx.currentTime, 0.05);
+      if (qual === 'efeitos' && efeitos) efeitos.gain.setTargetAtTime(nivel.efeitos * FORCA.efeitos, ctx.currentTime, 0.05);
     }
     // Um som de fundo que não para (a cachoeira, a água da usina, o motor do carro): um chiado filtrado, no
     // volume dado (de 0 a 1: quanto se ouve dele de onde está quem ouve). Vai com os efeitos.
@@ -596,7 +598,7 @@
       fundos[nome].gain.setTargetAtTime(ligado ? volume * FUNDOS[nome].ganho : 0, ctx.currentTime, 0.3);
     }
     // A música e a noite dos desafios dos zumbis (ver terror.js). `estado`: { alvo, dentro, fim, parado }.
-    function assustar(como) { if (medo && ctx.state === 'running') medo.passo({ ...como, ligado, volume: nivel.musica }); }
+    function assustar(como) { if (medo && ctx.state === 'running') medo.passo({ ...como, ligado, volume: nivel.musica * FORCA.musica }); }
     function alternar() {
       ligado = !ligado;
       try { localStorage.setItem(CHAVE, ligado ? 'ligado' : 'desligado'); } catch (e) { }
