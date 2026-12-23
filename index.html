@@ -21,23 +21,26 @@
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   ::view-transition-old(*) { display: none; }
   #doca, #pilulas { display: contents; }
+  body {
+    --texto: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --titulo: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", system-ui, Arial, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+    --vidro: rgba(17, 22, 29, .7);
+    --borda: rgba(255, 255, 255, .13);
+    --apagado: #93a4af;
+    --verde: #7dffb0;
+    --laranja: #ff9a56;
+  }
   .painel {
     position: fixed; padding: 10px 12px; border-radius: 8px;
     background: rgba(10, 14, 18, .62); color: #e8eef2;
     font: 13px/1.5 Consolas, "Cascadia Mono", monospace; white-space: pre;
     pointer-events: none; user-select: none;
   }
-  #ajuda  { top: 12px; left: 12px; }
   #status { top: 48px; right: 12px; text-align: right; }
-  #replays { top: 12px; right: 12px; pointer-events: auto; color: #7dffb0; text-decoration: none; }
-  #replays:hover { text-decoration: underline; }
   #quer { bottom: 12px; left: 50%; transform: translateX(-50%); width: min(58vw, 780px); box-sizing: border-box; white-space: normal; }
   #log    { bottom: 12px; left: 12px; min-width: 260px; }
   #log .ultima { color: #7dffb0; }
-  #modo   { bottom: 52px; right: 12px; background: rgba(150, 60, 0, .8); font-weight: bold; }
-  #ponte  { bottom: 12px; right: 12px; font-size: 12px; color: #9fb0ba; text-align: right; }
-  #ponte.alerta { background: rgba(150, 30, 20, .9); color: #fff; font-size: 14px; font-weight: bold; }
-  #vista  { bottom: 92px; right: 12px; pointer-events: auto; }
   #mensagem { bottom: 12px; left: 12px; }
   #caixa {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -56,16 +59,6 @@
      Tudo aqui é da página, não do jogo: nada disto entra na imagem que a iA recebe.
      As fontes são as que já vêm no Windows (nada é baixado): Bahnschrift nos títulos, Segoe UI
      no texto e Cascadia Mono nas teclas e nos números. */
-  body.desafio {
-    --texto: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-    --titulo: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", system-ui, Arial, sans-serif;
-    --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
-    --vidro: rgba(17, 22, 29, .7);
-    --borda: rgba(255, 255, 255, .13);
-    --apagado: #93a4af;
-    --verde: #7dffb0;
-    --laranja: #ff9a56;
-  }
   body.desafio .painel, body.desafio #caixa, body.desafio .gravacao {
     border-radius: 14px; border: 1px solid var(--borda);
     background: var(--vidro);
@@ -84,9 +77,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
   }
   /* a lista de teclas: em cima as do jogo, arrumadas como no teclado; embaixo as da página */
-  body.desafio #ajuda { top: 14px; left: 14px; white-space: normal; padding: 12px 12px 10px; }
   body.desafio #ajuda .fileira { display: flex; justify-content: center; }
-  body.desafio #ajuda .da-pagina { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--borda); }
   body.desafio #ajuda .da-pagina::before { content: 'da página'; display: block; margin: 0 2px 4px; font: 600 10px/1 var(--titulo); letter-spacing: 1.5px; text-transform: uppercase; color: var(--apagado); }
   body.desafio #ajuda .da-pagina .fileira { justify-content: flex-start; }
   body.desafio #ajuda .da-pagina kbd { min-width: 23px; height: 23px; padding: 0 6px; font-size: 11px; color: #c5d0d8; background: rgba(255, 255, 255, .07); border-bottom-width: 2px; }
@@ -110,27 +101,6 @@
   body.desafio #quer .ultima { margin-top: 3px; font-size: 17px; font-weight: 600; line-height: 1.35; color: #ffffff; animation: chegou .28s ease-out; }
   body.desafio #quer .ultima b { color: #07130d; background: var(--verde); font-size: 12px; }
   @keyframes chegou { from { opacity: 0; transform: translateY(7px); } }
-  /* o atalho dos replays e o estado da ligação com o MCP */
-  /* o canto de cima, à direita, é do indicador dos alvos (desenhado no jogo): os replays ficam embaixo, e o aviso do MCP em cima deles */
-  body.desafio #replays { top: auto; bottom: 14px; right: 14px; padding: 8px 15px; border-radius: 999px; font: 600 13px/1 var(--texto); color: var(--verde); transition: background .15s, color .15s; }
-  body.desafio #replays:hover { text-decoration: none; background: var(--verde); color: #07130d; }
-  body.desafio #ponte { bottom: 98px; right: 14px; padding: 8px 14px; border-radius: 999px; font-size: 12.5px; color: #c9d4db; text-align: left; }
-  body.desafio #ponte::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 3px rgba(125, 255, 176, .2); }
-  body.desafio #ponte.alerta { border-radius: 14px; background: rgba(170, 36, 28, .92); border-color: rgba(255, 255, 255, .25); color: #fff; font-size: 14px; font-weight: 600; }
-  body.desafio #ponte.alerta::before { background: #fff; box-shadow: none; }
-  /* a visão de quem assiste: dois botões numa pílula, o aceso é a visão atual (tecla C); e o arranjo da página, do mesmo jeito (tecla B) */
-  body.desafio #vista, body.desafio #arranjo { bottom: 54px; right: 14px; padding: 4px; border-radius: 999px; display: flex; align-items: center; gap: 2px; white-space: nowrap; pointer-events: auto; }
-  body.desafio #vista button, body.desafio #arranjo button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; font: 600 12.5px/1 var(--texto); color: #c9d4db; transition: background .15s, color .15s; }
-  body.desafio #vista button:hover, body.desafio #arranjo button:hover { color: #fff; }
-  body.desafio #vista button.acesa, body.desafio #arranjo button.acesa { background: var(--verde); color: #07130d; }
-  body.desafio #vista kbd, body.desafio #arranjo kbd { min-width: 22px; height: 22px; padding: 0 6px; margin: 0 4px 0 5px; font-size: 11px; }
-  /* o som dos desafios: uma pílula que liga e desliga (tecla O) */
-  body.desafio #som { bottom: 140px; right: 14px; padding: 4px; border-radius: 999px; display: flex; align-items: center; white-space: nowrap; pointer-events: auto; }
-  body.desafio #som button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; font: 600 12.5px/1 var(--texto); color: #c9d4db; transition: background .15s, color .15s; }
-  body.desafio #som button.acesa { background: var(--verde); color: #07130d; }
-  body.desafio #som kbd { min-width: 22px; height: 22px; padding: 0 6px; margin: 0 4px 0 5px; font-size: 11px; }
-  body.desafio #som label { display: flex; align-items: center; gap: 6px; margin: 0 8px 0 6px; font: 600 11.5px/1 var(--texto); color: #c9d4db; }
-  body.desafio #som input[type=range] { width: 72px; margin: 0; accent-color: var(--verde); cursor: pointer; }
   /* no modo voador: as teclas de quem voa no lugar das do jogo, e o balão do que a iA pretende, em cima da cabeça do robô */
   body.desafio #ajuda .do-voador::before { content: 'voador'; display: block; margin: 0 2px 4px; text-align: center; font: 600 10px/1 var(--titulo); letter-spacing: 1.5px; text-transform: uppercase; color: var(--verde); }
   body.desafio #ajuda .do-voador .dica { margin: 5px auto 0; max-width: 168px; text-align: center; font: 11px/1.4 var(--texto); color: var(--apagado); }
@@ -146,7 +116,6 @@
   body.desafio #pensa::before { bottom: -14px; width: 12px; height: 12px; margin-left: -10px; }
   body.desafio #pensa::after { bottom: -25px; width: 7px; height: 7px; margin-left: -2px; }
   body.desafio #pensa b { display: inline-block; margin-right: 7px; padding: 2px 6px; border-radius: 6px; background: #14181d; color: #fff; font: 700 10.5px/1.4 var(--mono); vertical-align: 2px; }
-  body.desafio #modo { padding: 6px 13px; border-radius: 999px; background: rgba(190, 86, 10, .9); font: 700 13px/1 var(--mono); }
   /* o painel de depuração (só com ?depurar) fica sempre por cima da imagem, nos cantos dela */
   body.desafio #status { top: calc(var(--tela-y, 0px) + 58px); right: auto; left: calc(var(--tela-x, 0px) + var(--tela-l, 100vw) - 14px); transform: translateX(-100%); font: 12.5px/1.5 var(--mono); }
   body.desafio #log { bottom: calc(100vh - var(--tela-y, 0px) - var(--tela-a, 100vh) + 14px); left: calc(var(--tela-x, 0px) + 14px); font: 12.5px/1.5 var(--mono); }
@@ -156,14 +125,12 @@
      "tela cheia / menu ao lado" (jogo.js: ver "a tela cheia e o menu ao lado").
        tela cheia (body.tela-cheia): a imagem do jogo enche a janela, e os painéis ficam por cima
          dela, de vidro, nos cantos. O campo de quem joga e do que pretende fica no canto de baixo,
-         à direita, em cima das pílulas — e não embaixo, no meio, onde tapava o chão.
+         à direita, em cima dos botões do menu e das regras — e não embaixo, no meio, onde tapava o chão.
        menu ao lado (body.bancada): a imagem tem o formato da que a iA recebe e nada fica por cima
          dela; tudo o que é de quem assiste mora na bancada (#doca): uma coluna à esquerda da imagem
          (body.doca-lado) ou, numa janela mais quadrada, uma faixa embaixo dela (body.doca-baixo).
          --doca é a largura da coluna ou a altura da faixa. */
   body.desafio #doca { position: fixed; z-index: 3; box-sizing: border-box; display: flex; pointer-events: none; }
-  body.desafio #pilulas { display: flex; gap: 6px; flex: none; }
-  body.desafio #pilulas > .painel { position: static; }
   body.desafio #quer { overflow: hidden; overflow-wrap: anywhere; }
   /* o que a iA pretendia com cada botão: a partida inteira, numa caixa que rola (jogo.js: ver acertarRolo). À vista ficam as últimas;
      a roda do mouse e a barra voltam para as de antes. Só a caixa recebe o mouse: o resto do campo deixa o clique passar para o jogo. */
@@ -177,48 +144,31 @@
   /* "a mais nova": aparece quando quem assiste subiu para ler as antigas; fica por cima do canto da caixa, sem tomar o lugar das linhas */
   body.desafio #quer .ao-fim { position: absolute; right: 6px; bottom: 2px; padding: 4px 10px; border-radius: 999px; cursor: pointer; pointer-events: auto;
     font: 600 11.5px/1 var(--texto); color: #07130d; background: var(--verde); box-shadow: 0 2px 10px rgba(0, 0, 0, .45); }
-  /* tela cheia: uma pilha no canto de baixo, à direita (o campo das intenções em cima, as pílulas embaixo), que só sobe até --teto: o indicador
-     do alvo, no alto da imagem, ou o pé da lista de teclas, quando ela está desse lado (jogo.js mede: ver arrumarPaineis) */
+  /* tela cheia: uma pilha no canto de baixo, à direita (o campo das intenções, o menu quando está aberto e, no pé, os botões), que só sobe até
+     --teto: o indicador do alvo, no alto da imagem, ou o pé do painel da gravação, quando ele está desse lado (jogo.js mede: ver arrumarPaineis) */
   body.desafio.tela-cheia #doca { right: 14px; bottom: 14px; width: min(412px, calc(100vw - 28px)); max-height: calc(100vh - 14px - var(--teto, 14vh)); flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 8px; }
   body.desafio.tela-cheia #quer { position: static; transform: none; width: 100%; box-sizing: border-box; flex: 0 1 auto; min-height: 0; }
   body.desafio.tela-cheia #quer .ultima { font-size: 15.5px; }
-  body.desafio.tela-cheia #pilulas { width: 100%; flex-wrap: wrap; justify-content: flex-end; align-items: center; }   /* (as pílulas em fileiras, da direita para a esquerda: a pilha fica mais baixa) */
   /* (no quebra-cabeça a bandeja das peças fica à direita: lá o campo continua embaixo, no meio, entre o quadro e a bandeja, e menor) */
   body.desafio.tela-cheia.quebra #quer { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(58vw, 780px); zoom: .85; }
   /* Nos zumbis a imagem tem o mapa deles no canto de baixo, à esquerda (38% da altura): o que o jogo disse sobe para cima dele. */
   body.desafio.tela-cheia.zumbis #mensagem { bottom: calc(0.4 * var(--tela-a) + 14px); }
+  /* Na tela dividida da vila coletiva, o nome do robô de cada quadro fica no canto de baixo dele: o que o jogo disse sobe para cima do nome. */
+  body.desafio.tela-cheia.dividida #mensagem { bottom: 48px; }
   /* menu ao lado */
   body.desafio.bancada { background: #090c10; }
   body.desafio.bancada #doca { gap: 10px; padding: 14px; overflow: hidden; background: #090c10; }
-  body.desafio.bancada #doca > .painel:not(.solta), body.desafio.bancada #pilulas > .painel { position: static; transform: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+  body.desafio.bancada #doca > .painel, body.desafio.bancada #barra > .painel { position: static; transform: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
   body.desafio.bancada #doca > .gravacao { position: static !important; flex: none; pointer-events: auto; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07) !important; }
   body.desafio.bancada #quer { width: auto; }
-  /* a coluna: a gravação, quem joga e o que pretende, o que o jogo disse; no pé, as teclas e as pílulas */
+  /* a coluna: a gravação, quem joga e o que pretende; no pé, o que o jogo disse, o menu (quando está aberto) e os botões */
   body.desafio.doca-lado #doca { top: 0; left: 0; bottom: 0; width: var(--doca, 340px); flex-direction: column; border-right: 1px solid rgba(255, 255, 255, .08); }
   body.desafio.doca-lado #doca > .gravacao { width: auto !important; }
   body.desafio.doca-lado #quer { flex: 0 1 auto; min-height: 0; }
-  body.desafio.doca-lado #mensagem { flex: none; max-width: none; }
-  body.desafio.doca-lado #ajuda { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 10px 10px 8px; }
-  body.desafio.doca-lado #ajuda .da-pagina { margin-top: 0; padding: 0 0 0 12px; border-top: 0; border-left: 1px solid var(--borda); }
-  body.desafio.doca-lado #ajuda .da-pagina .fileira { flex-wrap: wrap; }
-  body.desafio.doca-lado #ajuda .do-voador .dica { max-width: 132px; }
-  body.desafio.doca-lado #pilulas { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
-  body.desafio.doca-lado #pilulas > .painel { flex: 1 1 auto; box-sizing: border-box; text-align: center; }
-  body.desafio.doca-lado #pilulas > #modo { flex: none; }
-  body.desafio.doca-lado #vista, body.desafio.doca-lado #arranjo { flex-basis: 100%; justify-content: center; }
-  body.desafio.doca-lado #ponte { order: 1; }
-  body.desafio.doca-lado #replays { order: 2; }
+  body.desafio.doca-lado #mensagem { flex: none; max-width: none; margin-top: auto; }   /* (daqui para baixo, tudo no pé da coluna) */
   body.desafio.doca-lado #quer .ultima { font-size: 15.5px; }
-  /* na coluna, o som em duas fileiras: o botão em cima, as réguas embaixo */
-  body.desafio.doca-lado #som { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 5px; border-radius: 18px; padding: 5px 6px 8px; }
-  body.desafio.doca-lado #som kbd { justify-self: start; }
-  body.desafio.doca-lado #som { flex-basis: 100%; }
-  body.desafio.doca-lado #som label input[type=range] { flex: 1 1 40px; min-width: 40px; width: auto; }
-  /* As seções da coluna. O que é de quem assiste vai em três seções, e cada uma tem uma barra que a minimiza e a expande
-     (jogo.js: ver "as seções do menu ao lado"): o que a iA pretende (a barra é o título dele, dentro do campo), o que o jogo
-     disse com a lista de teclas, e a config, que são as pílulas. As duas de baixo ficam no pé da coluna; minimizadas, sobra
-     só a barra de cada uma, e o campo do que a iA pretende toma o resto da coluna. Fora da coluna (na tela cheia, na faixa
-     e na quadra) as barras não existem: o título do campo é só um título, e nada fica minimizado. */
+  /* Na coluna, o título do campo de quem joga é uma barra que o minimiza e o expande com um clique (jogo.js: ver "a barra do
+     que a iA pretende"). Fora da coluna o título é só um título, e o campo não fica minimizado. */
   .secao { display: none; }
   body.desafio .secao { all: unset; display: none; box-sizing: border-box; }
   body.desafio .secao i { display: none; }
@@ -228,29 +178,20 @@
   /* (a seta: para baixo, a seção está aberta; para o lado, minimizada) */
   body.desafio.doca-lado #doca .secao i { display: block; flex: none; width: 6px; height: 6px; margin: -3px 4px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s, margin .15s; }
   body.desafio.doca-lado #doca .secao[aria-expanded="false"] i { margin-top: 0; transform: rotate(-45deg); }
-  body.desafio.doca-lado #doca > .secao { flex: none; padding: 8px 10px 8px 13px; border-radius: 10px; border: 1px solid var(--borda); background: rgba(255, 255, 255, .045); font: 600 10px/1 var(--titulo); letter-spacing: 1.6px; text-transform: uppercase; color: var(--apagado); }
-  body.desafio.doca-lado #doca > .secao:hover { background: rgba(255, 255, 255, .11); }
-  body.desafio.doca-lado #doca > .secao[aria-expanded="true"] { margin-bottom: -4px; }   /* (aberta, a barra fica mais perto do que é dela) */
-  body.desafio.doca-lado #doca > .secao[data-secao="jogo"] { margin-top: auto; }          /* (daqui para baixo, tudo no pé da coluna) */
   body.desafio.doca-lado #quer .secao { width: 100%; margin: -4px 0 1px; padding: 4px 0; }   /* (a largura: um botão não se estica sozinho, e na vila coletiva o campo não é uma pilha) */
-  body.desafio.doca-lado #mensagem::before { display: none; }                             /* (o nome dela já está na barra) */
   body.desafio.doca-lado.fecha-quer #quer .secao { margin-bottom: -4px; }
   body.desafio.doca-lado.fecha-quer #quer .rolo-fora { display: none; }
   body.desafio.doca-lado.fecha-quer.coletivo #quer > :not(.secao) { display: none; }
-  body.desafio.doca-lado.fecha-jogo #mensagem, body.desafio.doca-lado.fecha-jogo #ajuda { display: none; }
-  /* (o aviso vermelho do MCP e a marca do modo iA não são config: continuam à vista com ela minimizada) */
-  body.desafio.doca-lado.fecha-config #pilulas > :not(#modo):not(.alerta) { display: none; }
-  body.desafio.doca-lado.fecha-config #pilulas:not(:has(> #modo:not([hidden]), > .alerta)) { display: none; }
-  /* a faixa: da esquerda para a direita, o que o jogo disse, quem joga e o que pretende, e as pílulas; assistindo a uma
-     gravação, o painel dela vem primeiro e o que o jogo disse sobe para cima das pílulas (jogo.js o muda de lugar)
-     (aqui a lista de teclas não cabe: fica solta, num canto da imagem em que o jogo não escreve, e o H a guarda) */
+  /* a faixa: da esquerda para a direita, o que o jogo disse, quem joga e o que pretende, e os botões; assistindo a uma
+     gravação, o painel dela vem primeiro e o que o jogo disse sobe para cima dos botões (jogo.js o muda de lugar)
+     (o menu não cabe na faixa: aberto, fica logo em cima dela, por cima da imagem, no canto) */
   body.desafio.doca-baixo #doca { left: 0; right: 0; bottom: 0; height: var(--doca, 204px); flex-direction: row; align-items: flex-end; border-top: 1px solid rgba(255, 255, 255, .08); }
   body.desafio.doca-baixo #doca > .gravacao { order: -2; }
   body.desafio.doca-baixo #mensagem { order: -1; flex: 0 1 auto; max-width: 210px; }
   body.desafio.doca-baixo #quer { flex: 1 1 0; min-width: 0; max-height: 100%; }
-  body.desafio.doca-baixo #pilulas { width: 330px; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; align-items: center; max-height: 100%; }
-  body.desafio.doca-baixo #som label { display: none; }   /* (as réguas de volume não cabem na faixa: ficam na tela cheia e na coluna) */
-  body.desafio.doca-baixo #pilulas > #mensagem { max-width: 270px; padding: 7px 13px 8px; }
+  body.desafio.doca-baixo #barra { width: 210px; align-content: flex-end; max-height: 100%; }
+  body.desafio.doca-baixo #barra > #mensagem { max-width: 100%; padding: 7px 13px 8px; }
+  body.desafio.doca-baixo #gaveta { position: fixed; right: 14px; bottom: calc(var(--doca, 204px) + 10px); max-height: calc(100vh - var(--doca, 204px) - 24px); }
   /* na vila coletiva são até quatro robôs: na faixa, o campo deles vai em duas colunas */
   body.desafio.doca-baixo.coletivo #quer { column-count: 2; column-gap: 26px; }
   body.desafio.coletivo #quer .quem, body.desafio.coletivo #quer .linha { break-inside: avoid; }
@@ -273,35 +214,96 @@
   body.desafio .gravacao { top: 14px !important; left: 14px !important; width: 276px !important; padding: 11px 13px !important; border-radius: 14px !important; background: var(--vidro) !important; font: 13px/1.5 var(--texto) !important; }
   body.desafio .gravacao b { font-family: var(--titulo); letter-spacing: 1px; }
 
+  /* ---------- o menu da página ----------
+     O que é de mexer de vez em quando — o som, a visão, o arranjo da página, os jogos, os replays e a lista de teclas — mora
+     numa gaveta (#gaveta), que começa fechada: na tela ficam só dois botões, o das regras e o do menu (#barra). Vale nos
+     desafios e na quadra. Quem abre e fecha é o script no fim da página (o botão ou a tecla H).
+     Fora da gaveta ficam só os avisos que não podem passar despercebidos: o vermelho do MCP e a marca do modo iA. */
+  #barra { position: fixed; right: 12px; bottom: 10px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; pointer-events: none; }
+  #barra > button { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; padding: 8px 14px; border-radius: 999px; font: 600 13px/1 var(--texto); color: #d5dee4; white-space: nowrap; user-select: none;
+    background: var(--vidro); border: 1px solid var(--borda); box-shadow: 0 6px 18px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); transition: background .15s, color .15s; }
+  #barra > button:hover { color: #fff; background: rgba(48, 60, 72, .85); }
+  #barra > button[aria-expanded="true"] { background: var(--verde); color: #07130d; }
+  body #barra > .painel { position: static; border-radius: 999px; }
+  body #modo { padding: 7px 13px; background: rgba(190, 86, 10, .9); font: 700 13px/1 var(--mono); }
+  body #ponte { padding: 8px 14px; font: 12.5px/1.4 var(--texto); color: #c9d4db; text-align: left; }
+  body #ponte::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 3px rgba(125, 255, 176, .2); }
+  body:not(.menu-aberto) #ponte:not(.alerta) { display: none; }      /* (com tudo certo, o MCP só aparece com o menu aberto) */
+  body #barra > #ponte.alerta { border-radius: 14px; background: rgba(170, 36, 28, .92); border-color: rgba(255, 255, 255, .25); color: #fff; font-size: 14px; font-weight: 600; white-space: pre-line; }
+  body #ponte.alerta::before { background: #fff; box-shadow: none; }
+  #gaveta { position: fixed; right: 14px; bottom: 56px; z-index: 4; box-sizing: border-box; width: min(372px, calc(100vw - 28px)); max-height: calc(100vh - 80px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent;
+    padding: 12px 14px; border-radius: 14px; border: 1px solid var(--borda); background: rgba(17, 22, 29, .86); box-shadow: 0 12px 32px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .07);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); color: #eef3f6; font: 13px/1.5 var(--texto); pointer-events: auto; user-select: none; }
+  body #gaveta .painel { position: static; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
+  #gaveta #pilulas { display: flex; flex-direction: column; gap: 9px; }
+  /* uma linha do menu: o nome dela, os botões (o aceso é o que está valendo) e a tecla que faz o mesmo */
+  #gaveta .linha-do-menu { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; white-space: nowrap; }
+  #gaveta .rotulo { flex: none; width: 46px; font: 600 10px/1 var(--titulo); letter-spacing: 1.4px; text-transform: uppercase; color: var(--apagado); }
+  #gaveta .linha-do-menu button, #gaveta #replays { all: unset; box-sizing: border-box; cursor: pointer; padding: 7px 11px; border-radius: 999px; font: 600 12.5px/1 var(--texto); color: #c9d4db; transition: background .15s, color .15s; }
+  #gaveta .linha-do-menu button:hover, #gaveta #replays:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+  #gaveta .linha-do-menu button.acesa { background: var(--verde); color: #07130d; }
+  #gaveta .linha-do-menu kbd { margin: 0 0 0 auto; }
+  #gaveta .linha-do-menu #replays + kbd { margin-left: 2px; }
+  #gaveta .linha-do-menu #abrirMenu + kbd { margin: 0 8px 0 2px; }
+  #gaveta #replays[hidden] + kbd { display: none; }
+  #gaveta .reguas { flex-basis: 100%; display: flex; gap: 14px; padding: 7px 2px 0 48px; }
+  #gaveta .reguas label { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; font: 600 11.5px/1 var(--texto); color: #c9d4db; }
+  #gaveta input[type=range] { flex: 1 1 40px; min-width: 40px; width: 40px; margin: 0; accent-color: var(--verde); cursor: pointer; }
+  #gaveta kbd { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; font: 600 11px/1 var(--mono); color: #c5d0d8; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .17); border-bottom-width: 2px; }
+  /* a lista de teclas, no pé do menu: à esquerda as do jogo, à direita as da página */
+  body #gaveta #ajuda { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--borda); }
+  body.desafio #gaveta #ajuda { white-space: normal; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
+  body.desafio #ajuda .da-pagina { padding-left: 12px; border-left: 1px solid var(--borda); }
+  body.desafio #ajuda .da-pagina .fileira { flex-wrap: wrap; }
+  body.desafio #ajuda .do-jogo kbd, body.desafio #ajuda .do-voador kbd { min-width: 28px; height: 28px; padding: 0 8px; border-radius: 7px; font-size: 12.5px; color: #f4f7f9; background: linear-gradient(#3b4651, #262e37); border-bottom: 3px solid rgba(0, 0, 0, .5); }
+  /* nos desafios o menu entra na pilha de quem assiste: entre o campo de quem joga e os botões */
+  body.desafio #barra { position: static; flex: none; }
+  body.desafio #gaveta { position: static; flex: 0 1 auto; min-height: 150px; }
+  body.desafio.tela-cheia #barra { max-width: 100%; }
+  body.desafio.bancada #barra > button { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+  body.desafio.doca-lado #gaveta { width: auto; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); background: var(--vidro); }
+  body.desafio.doca-lado #barra > button { flex: 1 1 0; text-align: center; }
+  body.desafio.doca-lado #barra > .painel { flex: 1 0 100%; box-sizing: border-box; order: -1; }
+  body.desafio.doca-lado #gaveta .rotulo { display: none; }                               /* (a coluna é mais estreita: ficam os botões, que se explicam) */
+  body.desafio.doca-lado #gaveta .reguas { padding-left: 2px; }
+
   /* ---------- o menu dos jogos ----------
      Abre sozinho quando a página é aberta sem dizer o jogo (o endereço sem ?desafio=), e pela tecla Esc
      ou pela pílula "jogos". É da página, por cima de tudo: nunca entra na imagem que a iA recebe.
      (Vale também na quadra: por isso não depende das cores e das fontes dos desafios.) */
-  #menu { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(4, 7, 10, .6); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  #menu, #regras { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(4, 7, 10, .6); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
     font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: #eef3f6; user-select: none; }
-  #menu .quadro { width: min(780px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; padding: 16px 20px 13px; border-radius: 16px;
+  #menu .quadro, #regras .quadro { width: min(780px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; padding: 16px 20px 13px; border-radius: 16px;
     background: rgba(17, 22, 29, .95); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
-  #menu h1 { margin: 0; font: 700 25px/1.1 Bahnschrift, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: .5px; }
-  #menu .dica { margin: 4px 0 11px; color: #93a4af; }
+  #menu h1, #regras h1 { margin: 0; font: 700 25px/1.1 Bahnschrift, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: .5px; }
+  #menu .dica, #regras .dica { margin: 4px 0 11px; color: #93a4af; }
   #menu .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 6px; }
   #menu .item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 10px; cursor: pointer;
     background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); transition: background .12s, border-color .12s; }
   #menu .item:hover, #menu .item:focus-visible { border-color: #7dffb0; background: rgba(125, 255, 176, .1); }
   #menu .item.atual { border-color: rgba(255, 154, 86, .75); }
-  #menu .item .tecla { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 8px;
-    font: 700 15px/1 "Cascadia Mono", Consolas, monospace; color: #f4f7f9; background: linear-gradient(#3b4651, #262e37); border: 1px solid rgba(255, 255, 255, .17); border-bottom: 3px solid rgba(0, 0, 0, .5); }
+  #menu .item .etiqueta { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 50%;
+    font: 700 16px/1 Bahnschrift, "Segoe UI", sans-serif; color: #7dffb0; background: rgba(125, 255, 176, .1); border: 1px solid rgba(125, 255, 176, .32); }
   #menu .item b { display: block; font-weight: 600; font-size: 15.5px; }
   #menu .item .nota { display: block; color: #a9b8c2; font-size: 12.5px; line-height: 1.35; }
   #menu .item .agora { margin-left: 8px; font: 600 10px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: #ff9a56; }
   #menu .pe { margin: 10px 0 0; color: #93a4af; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   #menu .pe a { color: #7dffb0; text-decoration: none; }
   #menu .pe a:hover { text-decoration: underline; }
-  /* a pílula que abre o menu, junto das outras (só nos desafios) */
-  body.desafio #abrirMenu { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; padding: 8px 14px; border-radius: 999px; font: 600 13px/1 var(--texto); color: #c9d4db;
-    background: var(--vidro); border: 1px solid var(--borda); box-shadow: 0 12px 32px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); transition: background .15s, color .15s; }
-  body.desafio #abrirMenu:hover { background: var(--verde); color: #07130d; }
-  body.desafio.bancada #abrirMenu { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); text-align: center; }
-  body.desafio.doca-lado #abrirMenu { flex: 1 1 auto; order: 3; }
+
+  /* ---------- as regras ----------
+     O texto que a iA recebe pelo MCP ao começar este jogo, para quem assiste ler. É da página, por cima de tudo: nunca entra
+     na imagem que a iA recebe. (O texto vem do servidor: ver o script no fim da página.) */
+  #regras .quadro { display: flex; flex-direction: column; width: min(720px, calc(100vw - 32px)); overflow: hidden; }
+  #regras header { flex: none; display: flex; align-items: flex-start; gap: 14px; }
+  #regras header > div { flex: 1 1 auto; }
+  #regras .fechar { all: unset; flex: none; cursor: pointer; box-sizing: border-box; padding: 8px 14px; border-radius: 999px; font: 600 13px/1 var(--texto); color: #d5dee4; background: rgba(255, 255, 255, .08); border: 1px solid var(--borda); }
+  #regras .fechar:hover { background: var(--verde); color: #07130d; }
+  #regras .texto { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 2px 14px 2px 0; outline: none; user-select: text; font: 15.5px/1.6 var(--texto); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
+  #regras .texto p { margin: 0 0 10px; }
+  #regras .texto p.falha { color: #ffc9a0; }
+  #regras .pe { flex: none; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--borda); color: var(--apagado); font-size: 13px; }
+  #regras .pe:empty { display: none; }
 </style>
 </head>
 <body>
@@ -319,51 +321,48 @@
 <!-- O que a iA diz que pretende com cada botão, para quem assiste (jogo.js preenche). -->
 <div id="quer" class="painel" hidden></div>
 
-<!-- As barras das seções do menu ao lado (jogo.js: ver "as seções do menu ao lado"): um clique minimiza ou expande o que
-     vem embaixo dela. Só aparecem na coluna do menu ao lado. Esta é a do que o jogo disse e da lista de teclas; a do
-     que a iA pretende é o título do campo dela (jogo.js a põe lá dentro); a da config vem antes das pílulas. -->
-<button class="secao" type="button" tabindex="-1" data-secao="jogo"><span>o jogo disse · teclas</span><i></i></button>
-
 <!-- O que o jogo diz ao jogador no começo do desafio (jogo.js preenche). -->
 <div id="mensagem" class="painel"></div>
 
+<!-- O menu da página: tudo o que é de mexer de vez em quando, numa gaveta que começa fechada. Abre e fecha pelo botão
+     "Menu" ou pela tecla H (ver o script no fim da página). -->
+<div id="gaveta" hidden>
+<div id="pilulas">
+<!-- O som dos desafios (jogo.js): os efeitos, a música do violeiro e a chuva. Um clique, ou a tecla O, liga e desliga; as duas réguas são o volume da música e o dos efeitos. -->
+<div id="som" class="painel linha-do-menu" hidden><span class="rotulo">som</span><button type="button" tabindex="-1" title="Liga e desliga o som do jogo: os efeitos, a música do violão e a chuva">som ligado</button><kbd>O</kbd><div class="reguas"><label title="O volume da música do violeiro da praça">violão <input type="range" min="0" max="100" step="1" tabindex="-1" data-som="musica"></label><label title="O volume dos efeitos: o que acontece no jogo, os bichos e a chuva">efeitos <input type="range" min="0" max="100" step="1" tabindex="-1" data-som="efeitos"></label></div></div>
+
+<!-- A visão de quem assiste, nos desafios (jogo.js): a da iA, a de quem voa por fora e, só nas gravações dos desafios
+     em que o robô joga sozinho, a que vai atrás dele (fora delas, jogo.js tira esse botão). -->
+<div id="vista" class="painel linha-do-menu" hidden><span class="rotulo">visão</span><button type="button" tabindex="-1" data-vista="ia" title="O que o robô da iA está vendo">visão da iA</button><button type="button" tabindex="-1" data-vista="atras" title="A câmera vai atrás do robô, por cima do ombro dele, com o balão do que ele pretende em cima da cabeça; a roda do mouse afasta e aproxima">por trás</button><button type="button" tabindex="-1" data-vista="voador" title="Uma câmera solta, invisível: W A S D voam, Q e E descem e sobem, Shift corre, Z vai até o robô; um clique prende o mouse, que passa a virar a câmera, e Esc solta">voador</button><kbd>C</kbd></div>
+
+<!-- O arranjo da página nos desafios (jogo.js): a imagem enchendo a janela, com os painéis por cima, ou a imagem com o menu ao lado. -->
+<div id="arranjo" class="painel linha-do-menu" hidden><span class="rotulo">tela</span><button type="button" tabindex="-1" data-arranjo="cheia" title="A imagem do jogo enche a janela, e os painéis ficam por cima dela, nos cantos">tela cheia</button><button type="button" tabindex="-1" data-arranjo="lado" title="A imagem fica do tamanho da que a iA recebe, sem nada por cima, e os painéis vão para um menu ao lado">menu ao lado</button><kbd>B</kbd></div>
+
+<!-- Abre o menu dos jogos (o mesmo que a tecla Esc: ver o script no fim da página); e as partidas gravadas, em outra aba
+     (ver gravacao.js e replays.html), só com o servidor ligado. -->
+<div class="linha-do-menu"><span class="rotulo">abrir</span><button id="abrirMenu" type="button" tabindex="-1" title="A lista dos jogos: os desafios, a vila e o Galinha Pong (tecla Esc)">☰ jogos</button><kbd>Esc</kbd><a id="replays" href="replays.html" target="_blank" rel="noopener" title="As partidas gravadas, em outra aba (tecla G)">▶ replays</a><kbd>G</kbd></div>
+</div>
+
 <!-- Só quais botões existem: o jogo não diz o que cada botão faz.
-     (As últimas linhas são da página, não do jogo: 1 a 9, 0 (o desafio 10), V, M e Shift+T começam um desafio,
-     C troca a visão de quem assiste, B troca o arranjo da página, I é o modo iA, R recomeça, H esconde
-     esta lista, G abre os replays e Esc abre o menu dos jogos. Nos desafios M e T, arena.js troca esta lista pela dos dois jogadores.) -->
+     (A última linha é da página, não do jogo: H abre e fecha este menu, Esc abre o menu dos jogos, R recomeça o mesmo desafio,
+     C troca a visão de quem assiste, B troca o arranjo da página, O é o som, G abre os replays e I é o modo iA. Nenhuma tecla
+     troca de desafio. Nos desafios M e T, arena.js troca esta lista pela dos dois jogadores.) -->
 <div id="ajuda" class="painel">  W
 A S D
 Espaço Tab
 L T F
 
-1 2 3 4 5 6 7 8 9 0 V M C Shift+T
-I R H G Esc</div>
+H Esc R C B O G I</div>
+</div>
 
-<!-- A barra da config (o som, a visão, o arranjo, o MCP, os replays e os jogos): ver a outra barra, acima. -->
-<button class="secao" type="button" tabindex="-1" data-secao="config"><span>config</span><i></i></button>
-
-<div id="pilulas">
+<!-- O que fica sempre na tela: os botões das regras e do menu e, só quando há o que avisar, os dois avisos. -->
+<div id="barra">
 <!-- O modo iA (tecla I): a imagem só muda quando a iA pede uma. -->
 <div id="modo" class="painel" hidden>I</div>
-
-<!-- O som dos desafios (jogo.js): os efeitos, a música do violeiro e a chuva. Um clique, ou a tecla O, liga e desliga; as duas réguas são o volume da música e o dos efeitos. -->
-<div id="som" class="painel" hidden><button type="button" tabindex="-1" title="Liga e desliga o som do jogo: os efeitos, a música do violão e a chuva">som ligado</button><kbd>O</kbd><label title="O volume da música do violeiro da praça">violão <input type="range" min="0" max="100" step="1" tabindex="-1" data-som="musica"></label><label title="O volume dos efeitos: o que acontece no jogo, os bichos e a chuva">efeitos <input type="range" min="0" max="100" step="1" tabindex="-1" data-som="efeitos"></label></div>
-
 <!-- Estado da ligação com o servidor MCP (ver ponte.js). Não aparece quando a página é aberta direto do arquivo. -->
 <div id="ponte" class="painel" hidden></div>
-
-<!-- A visão de quem assiste, nos desafios (jogo.js): a da iA, a de quem voa por fora e, só nas gravações dos desafios
-     em que o robô joga sozinho, a que vai atrás dele (fora delas, jogo.js tira esse botão). -->
-<div id="vista" class="painel" hidden><button type="button" tabindex="-1" data-vista="ia" title="O que o robô da iA está vendo">visão da iA</button><button type="button" tabindex="-1" data-vista="atras" title="A câmera vai atrás do robô, por cima do ombro dele, com o balão do que ele pretende em cima da cabeça; a roda do mouse afasta e aproxima">por trás</button><button type="button" tabindex="-1" data-vista="voador" title="Uma câmera solta, invisível: W A S D voam, Q e E descem e sobem, Shift corre, Z vai até o robô; um clique prende o mouse, que passa a virar a câmera, e Esc solta">voador</button><kbd>C</kbd></div>
-
-<!-- O arranjo da página nos desafios (jogo.js): a imagem enchendo a janela, com os painéis por cima, ou a imagem com o menu ao lado. -->
-<div id="arranjo" class="painel" hidden><button type="button" tabindex="-1" data-arranjo="cheia" title="A imagem do jogo enche a janela, e os painéis ficam por cima dela, nos cantos">tela cheia</button><button type="button" tabindex="-1" data-arranjo="lado" title="A imagem fica do tamanho da que a iA recebe, sem nada por cima, e os painéis vão para um menu ao lado">menu ao lado</button><kbd>B</kbd></div>
-
-<!-- Abre o menu dos jogos (o mesmo que a tecla Esc): ver o script no fim da página. -->
-<button id="abrirMenu" type="button" tabindex="-1" hidden title="A lista dos jogos: os desafios, a vila e o Galinha Pong (tecla Esc)">☰ jogos</button>
-
-<!-- As partidas gravadas, em outra aba (ver gravacao.js e replays.html). Só com o servidor ligado. -->
-<a id="replays" class="painel" href="replays.html" target="_blank" rel="noopener" title="As partidas gravadas, em outra aba (tecla G)">▶ replays</a>
+<button id="verRegras" type="button" tabindex="-1" title="O texto que a iA recebe pelo MCP quando começa este jogo">Regras</button>
+<button id="verMenu" type="button" tabindex="-1" aria-expanded="false" title="O som, a visão, a tela, os jogos, os replays e as teclas (tecla H)">☰ Menu</button>
 </div>
 
 </div>
@@ -380,10 +379,15 @@ I R H G Esc</div>
 <script src="gravacao.js"></script>
 <script src="espaco.js"></script>
 <script>
-// O visual realista dos zumbis (as imagens e os corpos são uns 9 MB): só nos desafios 8 e 9, e não com ?visual=simples.
+// O visual realista: cada desafio carrega só a arte dele — as salas (1 a 3), a cidade (4 a 6 e a vila coletiva) e os zumbis (8 e 9) —, e
+// nenhuma com ?visual=simples no endereço. (Ver casas.js, cidade.js e zumbis.js.)
 {
   const p = new URLSearchParams(location.search);
-  if (/^[89]$/.test(p.get('desafio') || '') && p.get('visual') !== 'simples') document.write('<script src="zumbis-arte.js"><\/script><script src="zumbis.js"><\/script>');
+  const n = p.get('desafio') || '1', poe = nomes => { for (const nome of nomes) document.write('<script src="' + nome + '"><\/script>'); };
+  if (p.get('visual') === 'simples') ;
+  else if (/^[89]$/.test(n)) poe(['zumbis-arte.js', 'zumbis.js']);
+  else if (/^[1-3]$/.test(n)) poe(['casas-arte.js', 'casas.js']);
+  else if (/^[4-6V]$/.test(n)) poe(['casas-arte.js', 'cidade-arte.js', 'casas.js', 'cidade.js']);
 }
 </script>
 <script src="jogo.js"></script>
@@ -397,15 +401,106 @@ I R H G Esc</div>
 <div id="menu" hidden>
   <div class="quadro" role="dialog" aria-label="Jogos">
     <h1>Jogos</h1>
-    <p class="dica">Clique num jogo ou aperte a tecla dele. Para uma iA jogar, peça a ela, por exemplo: "jogue o Desafio 8".</p>
+    <p class="dica">Clique num jogo para começar. Para uma iA jogar, peça a ela, por exemplo: "jogue o Desafio 8".</p>
     <div class="lista"></div>
     <p class="pe"><span><b>Esc</b> fecha este menu (e abre de novo)</span><a href="replays.html" target="_blank" rel="noopener">▶ replays das partidas gravadas</a></p>
   </div>
 </div>
+<!-- As regras: o texto que a iA recebe pelo MCP. Abre pelo botão "Regras" (ver o script abaixo). Não sai da frente quando a iA
+     joga, como o menu dos jogos sai: quem assiste pode estar lendo. -->
+<div id="regras" hidden>
+  <div class="quadro" role="dialog" aria-label="Regras">
+    <header><div><h1>Regras</h1><p class="dica">É o texto que a iA recebe pelo MCP quando começa este jogo, palavra por palavra.</p></div><button class="fechar" type="button" tabindex="-1" title="Fecha as regras (tecla Esc)">fechar</button></header>
+    <div class="texto" tabindex="-1"></div>
+    <p class="pe"></p>
+  </div>
+</div>
 <script>
+// O menu da página (a gaveta): fechado até alguém abrir, pelo botão ou pela tecla H; como ele ficou vai guardado no navegador.
+// Quando ele abre ou fecha, a página recebe o aviso 'gaveta' (jogo.js acerta o campo de quem joga ao lugar que sobrou).
 (() => {
   'use strict';
-  // cada jogo: o que vai em ?desafio=, a tecla, o nome e uma linha para quem assiste lembrar o que é (e, no desafio 10, a etapa, que vai em ?missao=)
+  const gaveta = document.getElementById('gaveta'), botao = document.getElementById('verMenu'), CHAVE = 'pagina.menu';
+  function mostrar(aberta) {
+    gaveta.hidden = !aberta;
+    botao.setAttribute('aria-expanded', String(aberta));
+    document.body.classList.toggle('menu-aberto', aberta);
+    window.dispatchEvent(new Event('gaveta'));
+  }
+  function alternar(aberta = gaveta.hidden) {
+    if (aberta === !gaveta.hidden) return;
+    mostrar(aberta);
+    try { localStorage.setItem(CHAVE, aberta ? 'aberto' : 'fechado'); } catch (e) { }
+  }
+  let guardado = null;
+  try { guardado = localStorage.getItem(CHAVE); } catch (e) { }
+  if (guardado === 'aberto') mostrar(true);
+  botao.addEventListener('click', () => { botao.blur(); alternar(); });   // (blur: senão o Espaço, que é um botão do jogo, apertaria este de novo)
+  // um clique na imagem do jogo fecha o menu que está por cima dela (na coluna do menu ao lado ele não tapa nada: fica)
+  document.getElementById('tela').addEventListener('pointerdown', () => { if (!document.body.classList.contains('doca-lado')) alternar(false); });
+  window.menuDaPagina = { alternar, get aberto() { return !gaveta.hidden; } };
+})();
+
+// As regras: o texto que a iA recebe pelo MCP ao começar este jogo. Quem o monta é o servidor, com a mesma função que responde
+// à iA (servidor.ps1: TextoDeInicio): aqui ele só é mostrado, repartido em parágrafos, sem mudar uma palavra.
+(() => {
+  'use strict';
+  const regras = document.getElementById('regras'), texto = regras.querySelector('.texto'), pe = regras.querySelector('.pe'), titulo = regras.querySelector('h1');
+  const NOMES = { V: 'Vila coletiva', M: 'Galinha Pong', T: 'Treino de Galinha Pong' };
+  // qual jogo está aberto, e em que missão (ou etapa) e nível
+  function aberto() {
+    const j = window.jogo || {}, desafio = String(j.desafio || '1');
+    if (j.campanha) return { desafio, missao: j.campanha.m, nivel: j.campanha.nivel };
+    if (j.espaco) return { desafio, missao: j.espaco.etapa };
+    if (j.quebra) return { desafio, nivel: j.quebra.n - 2 };
+    return { desafio };
+  }
+  // Os parágrafos: um novo a cada assunto e a cada frase que explica um botão. As frases ficam como vieram.
+  const ABRE = /^(?:(?:W|S|A|D|Q|L|T|F|TAB|ESPACO|SAIR|PASSAR|PRONTO|A e D|Q e E)(?: sem texto)? (?:anda|vira|viram|dá|dão|age|passa|escreve|mostra|devolve|gira|desiste|tira|levanta|pega|responde|recarrega|ergue|liga|atira|usa|diz|deixa|só|e )|(?:Os controles|Os seus botões|Botões|As missões|As tarefas|Os zumbis|Os níveis|O painel|Os alvos|As peças|Na imagem|No mapa|No canto|No campo|No fim|A imagem|O jogo é|O jogo não|O jogo conta|O tempo|O objeto|O relógio|A resposta|A arma|Virar leva|Andar leva|Quando há|Com um|Você carrega|Os botões só|Para escolher|Para mostrar|Jogo limpo|Antes de começar)\b)/;
+  function paragrafos(t) {
+    const lista = [];
+    for (const frase of t.split(/(?<=[.!?]) (?=[A-ZÀ-Ý0-9])/)) {
+      if (lista.length && !ABRE.test(frase)) lista[lista.length - 1] += ' ' + frase; else lista.push(frase);
+    }
+    return lista;
+  }
+  function escrever(lista, classe) {
+    texto.textContent = '';
+    for (const t of lista) { const p = document.createElement('p'); p.textContent = t; if (classe) p.className = classe; texto.appendChild(p); }
+    texto.scrollTop = 0;
+  }
+  let pedido = 0;
+  async function abrir() {
+    const qual = aberto(), eu = ++pedido;
+    titulo.textContent = 'Regras · ' + (NOMES[qual.desafio] || 'Desafio ' + qual.desafio) + (qual.missao ? (qual.desafio === '10' ? ', etapa ' : ', missão ') + qual.missao : '') + (qual.nivel ? ', nível ' + qual.nivel : '');
+    pe.textContent = '';
+    escrever(['carregando…']);
+    regras.hidden = false;
+    texto.focus({ preventScroll: true });       // (assim as setas e a roda já rolam o texto)
+    if (!location.protocol.startsWith('http')) return escrever(['As regras vêm do servidor do jogo, que é quem fala com a iA, e esta página foi aberta direto do arquivo. Para vê-las, abra o jogo pelo iniciar-mcp.bat.'], 'falha');
+    try {
+      const r = await fetch('regras?' + new URLSearchParams(Object.entries(qual).filter(([, v]) => v !== undefined && v !== '')));
+      if (r.status === 404) throw new Error('O servidor que está ligado é de uma versão anterior do jogo. Feche a janela preta dele, abra o iniciar-mcp.bat de novo e tente outra vez.');
+      if (!r.ok) throw new Error('O servidor do jogo não mandou as regras (resposta ' + r.status + ').');
+      const o = await r.json();
+      if (eu !== pedido) return;                // (as regras foram fechadas e abertas de novo enquanto esta resposta vinha)
+      escrever(paragrafos(String(o.texto)));
+      pe.textContent = o.botoes ? 'Antes de começar, a iA só conhece a lista de botões: “' + o.botoes + '”' : '';
+    } catch (e) {
+      if (eu === pedido) escrever([e instanceof TypeError ? 'O servidor do jogo não respondeu. Veja se a janela preta dele está aberta.' : e.message], 'falha');
+    }
+  }
+  function fechar() { pedido++; regras.hidden = true; }
+  const botao = document.getElementById('verRegras');
+  botao.addEventListener('click', () => { botao.blur(); abrir(); });
+  regras.querySelector('.fechar').addEventListener('click', fechar);
+  regras.addEventListener('click', e => { if (e.target === regras) fechar(); });   // um clique fora do quadro fecha
+  window.regrasDoJogo = { abrir, fechar, paragrafos, get aberto() { return !regras.hidden; } };
+})();
+
+(() => {
+  'use strict';
+  // cada jogo: o que vai em ?desafio=, a etiqueta (que não é tecla: um jogo só começa com um clique aqui ou pelo MCP), o nome e uma linha para quem assiste lembrar o que é (e, no desafio 10, a etapa, que vai em ?missao=)
   const JOGOS = [
     ['1', '1', 'Desafio 1', 'O quarto do espelho, sem instrução nenhuma'],
     ['2', '2', 'Desafio 2', 'O quarto do espelho: "Dê o objeto para o robô"'],
@@ -416,7 +511,7 @@ I R H G Esc</div>
     ['7', '7', 'Desafio 7', 'O quebra-cabeça de 9 peças, com pontuação'],
     ['8', '8', 'Desafio 8', 'Os zumbis: virar e atirar, com recorde'],
     ['9', '9', 'Desafio 9', 'Apocalipse zumbi: as missões do abrigo, em 10 níveis'],
-    ['10', '0', 'Desafio 10', 'Missão à Lua, etapa 1: montar o foguete na base de lançamento'],
+    ['10', '10', 'Desafio 10', 'Missão à Lua, etapa 1: montar o foguete na base de lançamento'],
     ['10', '', 'Desafio 10 · etapa 2', 'Missão à Lua: a viagem, do lançamento ao pouso, de dentro da nave', '2'],
     ['10', '', 'Desafio 10 · etapa 3', 'Missão à Lua: o rover na Lua, e a volta para a vila', '3'],
     ['V', 'V', 'Vila coletiva', 'Até quatro iAs na cidade, cada uma com a sua missão'],
@@ -434,12 +529,12 @@ I R H G Esc</div>
     for (const k of ['painel', 'depurar']) if (endereco.has(k)) p.set(k, endereco.get(k));
     if ('?' + p.toString() === location.search) location.reload(); else location.search = p.toString();
   }
-  for (const [id, tecla, nome, nota, etapa] of JOGOS) {
+  for (const [id, etiqueta, nome, nota, etapa] of JOGOS) {
     const esteAberto = id === atual && !assistindo && (id !== '10' || (etapa || '1') === etapaAtual);
     const item = document.createElement('button'), marca = document.createElement('span'), corpo = document.createElement('span'), titulo = document.createElement('b'), linha = document.createElement('span');
     item.type = 'button';
     item.className = 'item' + (esteAberto ? ' atual' : '');
-    marca.className = 'tecla'; marca.textContent = tecla || '·';
+    marca.className = 'etiqueta'; marca.textContent = etiqueta || '·';
     titulo.textContent = nome;
     if (esteAberto) { const agora = document.createElement('span'); agora.className = 'agora'; agora.textContent = 'aberto agora'; titulo.appendChild(agora); }
     linha.className = 'nota'; linha.textContent = nota;
@@ -452,11 +547,22 @@ I R H G Esc</div>
   const abrir = () => { menu.hidden = false; };
   const fechar = () => { menu.hidden = true; };
   menu.addEventListener('click', e => { if (e.target === menu) fechar(); });   // um clique fora do quadro fecha
-  if (pilula && document.body.classList.contains('desafio')) { pilula.hidden = false; pilula.addEventListener('click', () => { pilula.blur(); abrir(); }); }
-  // O teclado: Esc abre e fecha; com o menu aberto, a tecla de um jogo o começa, e nenhuma outra chega ao jogo que está atrás.
+  pilula.addEventListener('click', () => { pilula.blur(); abrir(); });
+  // O teclado: Esc abre e fecha; com o menu aberto, nenhuma tecla chega ao jogo que está atrás, e nenhuma começa um jogo (só o clique).
+  // Com as regras abertas o Esc as fecha, e as outras teclas também não chegam ao jogo (as setas rolam o texto).
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const caixa = document.getElementById('caixa');
+    if (window.regrasDoJogo.aberto) {
+      e.stopImmediatePropagation();
+      if (e.code === 'Escape') { e.preventDefault(); window.regrasDoJogo.fechar(); }
+      return;
+    }
+    if (e.code === 'KeyH' && !aberto() && caixa.hidden) {        // H: abre e fecha o menu da página
+      e.stopImmediatePropagation();
+      if (!e.repeat) window.menuDaPagina.alternar();
+      return;
+    }
     if (e.code === 'Escape' && !(caixa && !caixa.hidden)) {      // (com a caixa de texto do botão T aberta, o Esc é dela)
       e.preventDefault(); e.stopImmediatePropagation();
       if (aberto()) fechar(); else abrir();
@@ -464,9 +570,7 @@ I R H G Esc</div>
     }
     if (!aberto()) return;
     e.stopImmediatePropagation();
-    const tecla = e.key.length === 1 ? e.key.toUpperCase() : '', jogo = tecla ? JOGOS.find(j => j[1] === tecla) : null;
-    if (jogo && !e.repeat) { e.preventDefault(); ir(jogo[0]); }
-    else if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
   }, true);
   // A iA que aperta um botão tira o menu da frente (ele taparia o jogo dela para quem assiste).
   const jogo = window.jogo;

@@ -311,7 +311,7 @@
   raiz.add(lampada);
 
   const mat = (cor, extra) => new T.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.75, metalness: 0 }, extra));
-  const luminoso = opcoes => new T.MeshBasicMaterial(Object.assign({ toneMapped: false }, opcoes));   // cor exata, sem luz nem sombra
+  const luminoso = opcoes => { const m = new T.MeshBasicMaterial(Object.assign({ toneMapped: false }, opcoes)); return window.casasReais ? window.casasReais.luminoso(m) : m; };   // cor exata, sem luz nem sombra (casasReais: o visual realista dos desafios 1 a 6 e da vila coletiva: ver casas.js)
   function malha(pai, geo, material, x, y, z) {
     const m = new T.Mesh(geo, material);
     m.position.set(x, y, z);
@@ -396,6 +396,7 @@
       agua: (t, v) => { for (let i = 0; i < 9; i++) nota(500 + Math.random() * 900, 0.06, 0.1 * v, t + i * 0.06 + Math.random() * 0.03, 'sine', 300 + Math.random() * 400); },
       mistura: (t, v) => { for (let i = 0; i < 3; i++) chiado(0.12, 0.25 * v, t + i * 0.14, 500, 900, 3); },
       forno: (t, v) => { nota(150, 0.08, 0.3 * v, t, 'square', 90); nota(70, 0.6, 0.1 * v, t + 0.08, 'sawtooth'); },
+      registradora: (t, v) => { nota(1900, 0.05, 0.16 * v, t, 'square'); nota(2093, 0.7, 0.24 * v, t + 0.09); nota(2637, 0.9, 0.2 * v, t + 0.17); nota(5274, 0.4, 0.05 * v, t + 0.17); },   // (a caixa registradora: a gaveta que abre e a campainha)
       sino: (t, v) => { nota(1320, 1.1, 0.3 * v, t); nota(2640, 0.6, 0.08 * v, t); },
       cafe: (t, v) => { chiado(0.9, 0.2 * v, t, 2500, 900, 0.8); for (let i = 0; i < 6; i++) nota(260 + Math.random() * 200, 0.05, 0.08 * v, t + 0.2 + i * 0.1); },
       entrou: (t, v) => { nota(440, 0.12, 0.2 * v, t, 'triangle'); nota(660, 0.2, 0.2 * v, t + 0.1, 'triangle'); },
@@ -451,6 +452,10 @@
         : m.startsWith('o carro vai sozinho') ? 'motor'
         : m.startsWith('chamou o carro') ? 'pedido'
         : m.startsWith('ligou a chave') ? 'sino'
+        : m.startsWith('pagou') ? 'registradora'
+        : comando.startsWith('mover') && m.includes('pessoa do caixa disse') ? 'recusa'
+        : m.startsWith('pediu dinheiro') ? (ok ? 'pegar' : 'fala')
+        : m.startsWith('a pessoa do caixa') ? 'fala'
         : comando.startsWith('mover') ? (ok ? 'passo' : m.startsWith('bloqueado') ? 'batida' : '')
         : comando.startsWith('virar') || comando === 'levantar' ? (ok ? 'giro' : '')
         : comando === 'trocar' || comando === 'escolher' || comando.startsWith('escrever') ? (ok ? 'tique' : '')
@@ -579,7 +584,8 @@
     const lugar = new T.Vector3(), olho = new T.Vector3(), normal = new T.Vector3(), giro = new T.Matrix4(), vista = new T.Vector3(), mira = new T.Vector3(), alvoDaMira = new T.Vector3();
     const plano = new T.Plane(), corte = new T.Vector4(), q = new T.Vector4(), campo = new T.Frustum(), junta = new T.Matrix4();
     return cam => {
-      if (!espelhos.length) return;
+      if (!espelhos.length || (casas && !casas.pronto)) return;   // (casas: o visual realista, que pode ainda estar chegando)
+      if (casas) casas.antes(cam);              // (a luz rebatida do lugar em que esta câmera está: o reflexo é feito antes da imagem)
       cam.updateMatrixWorld();
       campo.setFromProjectionMatrix(junta.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       for (const e of espelhos) {
@@ -940,6 +946,11 @@
     return new T.CylinderGeometry((bico - topo) * abre, (bico - base) * abre, topo - base, lados).translate(0, (topo + base) / 2, 0);
   };
 
+  // O visual realista dos desafios 1 a 6 e da vila coletiva, quando casas.js foi carregado: só muda o desenho, nunca o jogo. Ele melhora os materiais
+  // que estão em M, e depois é avisado do que vai sendo construído (as salas, os objetos, o robô, a cidade).
+  const casas = window.casasReais ? window.casasReais.montar({ renderer, cena, raiz, camera, M, SALA, FRAME, Z_ESPELHO, Z_PORTA, LARGURA_PORTA, ALTURA_PORTA, ESPESSURA, COR_PAREDE, DESAFIO, semEspelho: !!REGRAS.semEspelho, abertura, luzGeral, lampada,
+    mat, malha, caixaSuave, texturaCanvas, sombraNoChao, get vidro() { return vidro; }, acordar: () => acordarDesenho(200, true) }) : null;
+
   // ---------- objetos pegáveis ----------
   // (`casca`: a forma da borda de destaque, com a mesma folga, BORDA, de todos os lados — ver contorno)
   const FORMAS = [
@@ -1229,6 +1240,7 @@
     }
     if (cozinha) mobiliarCozinha(s);
     if (pl.atelie) montarQuebraCabeca(s);
+    if (casas) casas.salas.sala(s);
     return salas[n] = s;
   }
 
@@ -1240,6 +1252,7 @@
     o.sombra = sombraNoChao(o.malha, o.raio * 1.15, -o.alt / 2 + 0.005);
     o.contorno = forma.casca ? contorno(o.malha, forma.casca, 0, 1) : contorno(o.malha, forma.geo, 0, 1.22);   // (sem casca própria: a forma do objeto, aumentada)
     s.objetos.push(o);
+    if (casas) casas.salas.objeto(o, nome);
     return o;
   }
 
@@ -1439,7 +1452,7 @@
   // salas (os dois lugares que ele liga), aberta, vis, folha (a porta, se houver) e contorno }.
   const portasDaVila = [];
   // (pedidos: o que a pessoa quer — entregar tudo a ela é a vitória; filtro, copo e copoCheio: a água do desafio 5; cafeteira e cafe: o café do 6)
-  const vila = { diario: [], pontos: [], cancelas: [], chave: null, bica: null, jarro: null, jarroCheio: null, carro: null, aguas: { caem: [], espumas: [], nevoas: [], parada: null }, focarSol: null, clima: null, vida: null, pessoas: [], central: null, missoes: null, pessoa: null, tigela: null, forno: null, massa: null, bolo: null, encontro: null, pedidos: [], filtro: null, copo: null, copoCheio: null, cafeteira: null, cafe: null };
+  const vila = { diario: [], pontos: [], cancelas: [], chave: null, bica: null, jarro: null, jarroCheio: null, carro: null, aguas: { caem: [], espumas: [], nevoas: [], parada: null }, focarSol: null, clima: null, vida: null, pessoas: [], caixas: [], dinheiros: {}, central: null, missoes: null, pessoa: null, tigela: null, forno: null, massa: null, bolo: null, encontro: null, pedidos: [], filtro: null, copo: null, copoCheio: null, cafeteira: null, cafe: null };
   // O ponto cabe nesse pedaço, a pelo menos `m` da beirada dele?
   const cabeNaParte = (p, x, z, m) => p.r ? Math.hypot(x - p.cx, z - p.cz) <= p.r - m : x >= p.x1 + m && x <= p.x2 - m && z >= p.z1 + m && z <= p.z2 - m;
   const cabeNoLugar = (a, x, z, m) => a.partes.some(p => cabeNaParte(p, x, z, m));
@@ -1473,8 +1486,85 @@
     : Math.abs(z - p.z) <= MARGEM_DA_VILA + 1e-9 && Math.abs(x - p.x) <= 0.5 + 1e-9;
   function livreNaVila(x, z) {
     const m = MARGEM_DA_VILA - 1e-9;
+    if (semSairSemPagar(x, z)) return false;
     for (const a of Object.values(areas)) if (cabeNoLugar(a, x, z, m)) return true;
     return portasDaVila.some(p => p.aberta && noVaoDe(p, x, z));
+  }
+
+  // ---------- os caixas das lojas ----------
+  // No mercadinho, na farmácia e na padaria há uma pessoa no caixa, atrás do balcão. O que está nas
+  // estantes é da loja: dá para pegar, mas não para levar sem pagar. Quem tenta sair pelo vão com alguma
+  // coisa por pagar fica do lado de dentro, e a pessoa do caixa avisa (como o robô está de costas para
+  // ela, o aviso também aparece embaixo, na imagem dele: ver desenharAviso). No inventário, o que falta
+  // pagar tem uma etiqueta de preço.
+  //   o dinheiro:  quem tem é o morador que fez o pedido. O robô pede a ele: falando com ele (ESPACO),
+  //                depois que um caixa já lhe disse que é preciso pagar, ou escrevendo com o T, perto
+  //                dele, um texto que fale em dinheiro. O dinheiro é um item como os outros: ocupa um
+  //                lugar no inventário e pode ser solto no chão.
+  //   pagar:       com o dinheiro na mão, o ESPACO na pessoa do caixa paga tudo o que o robô pegou
+  //                nessa loja. Ela devolve o troco: o dinheiro fica com o robô, e serve na outra loja.
+  // No coletivo cada morador tem o seu dinheiro, e só o dá ao robô que pegou a missão dele; atendido o
+  // pedido, o dinheiro volta para o morador. (Até a versão 19 das regras não havia caixas: era entrar e
+  // pegar. Assistindo a uma gravação dessas, eles não existem: ver semCaixas.)
+  let semCaixas = false;
+  const devendo = () => semCaixas || !REGRAS.vila ? [] : itens.filter(o => o.loja && !o.pago);
+  // Ir para esse ponto seria sair da loja com alguma coisa por pagar? (Quem está no vão só pode voltar para dentro.)
+  function semSairSemPagar(x, z) {
+    const deve = devendo();
+    if (!deve.length) return false;
+    const loja = areas[deve[0].loja], c = caixaDe(loja.n);
+    if (cabeNoLugar(loja, x, z, MARGEM_DA_VILA - 1e-9)) return false;
+    return !portasDaVila.some(p => noVaoDe(p, x, z) && noVaoDe(p, estado.x, estado.z) && Math.hypot(x - c.x, z - c.z) < Math.hypot(estado.x - c.x, estado.z - c.z));
+  }
+  const caixaDe = sala => semCaixas ? null : vila.caixas.find(c => c.sala === sala) || null;
+  const emUmaLinha = fala => fala.replace(/\n/g, ' ');
+  function dizer(p, fala) { p.fala = fala; p.falaAte = hora() + PEDIDO.fala; return emUmaLinha(fala); }
+  // O robô tentou sair com alguma coisa por pagar.
+  function cobrar() {
+    const c = caixaDe(devendo()[0].loja);
+    estado.sabePagar = true;
+    const fala = dizer(c, 'Ei! Tem que pagar\nantes de sair!');
+    estado.aviso = { de: c, texto: fala };
+    return `a pessoa do caixa disse: "${fala}"`;
+  }
+  // O ESPACO na pessoa do caixa: paga, se o dinheiro está na mão e há o que pagar; senão, é só conversa.
+  function usarNoCaixa(c) {
+    const o = estado.segurando, deve = devendo().filter(x => x.loja === c.sala), notas = !!o && !!o.ehDinheiro;
+    estado.sabePagar = true;
+    if (notas && deve.length) {
+      for (const x of deve) x.pago = true;
+      c.agradeceAte = hora() + PEDIDO.obrigado;
+      return resposta('pegar', true, `pagou: ${deve.map(x => x.nome).join(', ')} — a pessoa do caixa disse: "${dizer(c, c.obrigado + '\nAqui está o troco')}"`);
+    }
+    if (deve.length) return resposta('pegar', false, `a pessoa do caixa disse: "${dizer(c, 'Tem que pagar!\nCadê o dinheiro?')}"`);
+    return resposta('pegar', true, `a pessoa do caixa disse: "${dizer(c, hora() < c.agradeceAte ? c.obrigado + '\nVolte sempre!' : notas ? 'Escolha primeiro,\ndepois me pague' : 'Escolha o que quer\ne pague aqui')}"`);
+  }
+  // O morador ainda tem o dinheiro, e o pedido dele é de comprar alguma coisa?
+  // (No coletivo, a missão pode ter voltado para a central com o dinheiro ainda com outro robô, ou largado no chão: ele volta para o morador.)
+  const comMorador = d => d.fechado || (COLETIVO && !itens.includes(d));
+  const temDinheiro = p => !semCaixas && !!vila.dinheiros[p.casa] && comMorador(vila.dinheiros[p.casa]) && p.pedidos.some(o => o.seCompra);
+  // Falar com ele, agora, é pedir o dinheiro? (Não, enquanto ele não disse o que quer, nem com o que ele pediu na mão: aí é entregar.)
+  const pedeDinheiro = p => estado.sabePagar && !!p.disse && temDinheiro(p) && !(estado.segurando && p.pedidos.includes(estado.segurando) && !p.recebidos.includes(estado.segurando));
+  function pedirDinheiro(comando, p) {
+    const d = vila.dinheiros[p.casa], nao = fala => resposta(comando, false, `pediu dinheiro à pessoa — ela disse: "${dizer(p, fala)}"`);
+    if (COLETIVO && (!p.pedindo || !p.pedidos.some(o => o.seCompra))) return nao('Agora não preciso\nde compras');
+    if (COLETIVO && p.com !== atual) return nao(p.com ? 'Outro robô já\nvem me ajudar' : 'Fiz um pedido\nna central');
+    if (!d || !comMorador(d)) return nao('Já dei o dinheiro');
+    if (itens.length >= REGRAS.inventario) return nao('Você já está com\nas mãos cheias!');
+    if (!d.fechado) devolver(d);
+    d.fechado = false;
+    carregar(d);
+    return resposta(comando, true, `pediu dinheiro à pessoa — ela deu, e disse: "${dizer(p, 'Claro! Aqui está\no dinheiro')}"`);
+  }
+  // O que foi escrito com o T é um pedido de dinheiro a um morador que está à frente do robô? Devolve o morador.
+  const FALA_EM_DINHEIRO = /dinheiro|grana|pagar|pagamento|money|dinero/i;
+  const aQuemPede = texto => semCaixas || !REGRAS.vila || estado.dirigindo || !FALA_EM_DINHEIRO.test(semControle(texto, FALA.letras)) ? null : vila.pessoas.find(p => p.sala === estado.sala && alcance(p) < Infinity) || null;
+  // Quem entra numa loja é cumprimentado; quando sai, o balão do caixa some (no coletivo ele some com o tempo).
+  function mudouDeLugar(antes) {
+    if (antes === estado.sala) return;
+    const entrou = caixaDe(estado.sala), saiu = caixaDe(antes);
+    if (saiu && !COLETIVO) saiu.fala = '';
+    if (entrou) dizer(entrou, 'Olá! Pode entrar!');
   }
   // O ESPACO, na vila: age no alvo (ver candidatos). O robô carrega até quatro itens (ver "o
   // inventário"); o que ele entrega ou coloca em algum lugar é sempre o que está na mão.
@@ -1502,6 +1592,7 @@
     }
     if (alvo && alvo.ehCarro) return estado.dirigindo ? sairDoCarro() : entrarNoCarro();
     if (alvo && alvo.ehCentral) return usarACentral();
+    if (alvo && alvo.ehCaixa) return usarNoCaixa(alvo);
     if (alvo && alvo.ehPessoa) {
       const FALAS = alvo.falas;                 // (o que esta pessoa diz: no coletivo há três, cada uma com as suas falas)
       // A pessoa quer uma coisa (o bolo, no desafio 4) ou duas (o remédio e a água, no 5; o pão de
@@ -1525,6 +1616,9 @@
         alvo.fala = FALAS.agradecimento;
         return resposta('pegar', true, `a pessoa disse: "${alvo.fala}" — pedido da casa ${alvo.casa} atendido`);
       }
+      if (pedeDinheiro(alvo)) return pedirDinheiro('pegar', alvo);   // (o robô já sabe o que ela quer, e que é preciso pagar por isso)
+      alvo.disse = true;
+      if (o && o.ehDinheiro) return resposta('pegar', false, `a pessoa não quis: ${o.nome} — disse: "${dizer(alvo, 'Fique com ele,\npara pagar na loja')}"`);
       if (!o) {                                 // de mão vazia: fala com ela, e ela diz o que quer (ou o que ainda falta)
         alvo.fala = alvo.recebidos.length ? FALAS.falta[alvo.pedidos.indexOf(falta[0])] : FALAS.pedido;
         return resposta('pegar', true, `a pessoa disse: "${alvo.fala}"`);
@@ -2074,6 +2168,7 @@
       }
     }));
     const guardados = {};                        // os materiais que se repetem, pela cor
+    const daCidade = casas && casas.cidade, plantado = { arvores: [], moitas: [], flores: [] };   // (daCidade: o visual realista da cidade, quando foi carregado: ver cidade.js; plantado: onde vai cada planta, para ele plantar a dele)
     const rebocado = hex => guardados['r' + hex] || (guardados['r' + hex] = mat(hex, { map: texReboco, roughness: 0.9 }));
     const telhado = hex => guardados['t' + hex] || (guardados['t' + hex] = mat(hex, { map: texTelha, roughness: 0.8 }));
     const beiral = liso(0xefe8da, 0.8);
@@ -2228,6 +2323,7 @@
       geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       geo.computeVertexNormals();
       malha(onde, geo, telhado(cor), 0, 0, 0);
+      if (daCidade) daCidade.telhado(onde, { u1, u2, v1, v2, Y, h, cor });
     }
     const rebocoCasa = rebocado(0xf0cf7a), rebocoMercado = rebocado(0xf4efe4), barradoCasa = liso(0xc98f4e, 0.9), barradoMercado = liso(0x4f7563, 0.9);
     // a casa: paredes de fora e as duas de dentro (com os vãos para o banheiro e para a cozinha)
@@ -2455,7 +2551,7 @@
     semSombra.push(mosaico);
     const ferro = liso(0x2f3a40, 0.5), tronco = liso(0x6b4a2f, 0.9), sebeMat = mat(0xffffff, { map: texFolhagem, roughness: 1 }), ripa = liso(0xf7f5ee, 0.6);
     const CORES_DAS_FLORES = [0xe4572e, 0xf2c230, 0xf06aa8, 0xffffff, 0x9b6fe0], petalas = {};
-    const flor = (x, y, z, r, cor) => (petalas[cor] = petalas[cor] || []).push(new T.SphereGeometry(r, 8, 6).translate(x, y, z));
+    const flor = (x, y, z, r, cor) => daCidade ? plantado.flores.push([x, y, z, r, cor]) : (petalas[cor] = petalas[cor] || []).push(new T.SphereGeometry(r, 8, 6).translate(x, y, z));
     {
       // O ponto de encontro: sobre dois degraus de pedra, uma coluna com um cubo de quatro placas
       // verdes, uma virada para cada rua, e um canteiro de flores em volta.
@@ -2528,7 +2624,7 @@
             });
             textura.needsUpdate = true;
             farol.color.set(aberto ? 0xff2a1a : 0x3a1512);
-            luzDoFarol.intensity = aberto ? 7 : 0;
+            luzDoFarol.intensity = aberto ? (casas ? 0.9 : 7) : 0;   // (no visual realista a luz do dia é mais fraca que a do desenho simples: com 7, a praça inteira ficava cor-de-rosa)
           } };
       }
     }
@@ -2537,18 +2633,22 @@
       const b = new T.Group();
       b.position.set(x, y || 0, z); b.rotation.y = giro || 0; b.scale.setScalar(escala || 1);
       g.add(b);
+      if (daCidade) { daCidade.banco(b); return; }
       for (const dz of [-0.15, -0.02, 0.11]) caixa(1.3, 0.035, 0.115, madeira, 0, 0.45, dz, b);       // o assento, de três ripas
       for (const dy of [0.62, 0.78]) caixa(1.3, 0.11, 0.035, madeira, 0, dy, 0.2, b);                  // o encosto, de duas
       for (const dx of [-0.55, 0.55]) { caixa(0.05, 0.44, 0.4, ferro, dx, 0.22, -0.01, b); caixa(0.05, 0.44, 0.05, ferro, dx, 0.64, 0.2, b); }
     };
     const globoDaRua = luminoso({ color: 0xfff4d6 }), luzesDosPostes = [];   // (as luzes dos postes só acendem no fim da tarde e de noite)
     const poste = (x, z) => {
-      malha(g, new T.CylinderGeometry(0.1, 0.14, 0.3, 12), ferro, x, 0.15, z);
-      malha(g, new T.CylinderGeometry(0.04, 0.06, 2.8, 10), ferro, x, 1.4, z);
-      malha(g, new T.CylinderGeometry(0.13, 0.06, 0.1, 12), ferro, x, 2.84, z);
-      malha(g, new T.SphereGeometry(0.17, 16, 12), globoDaRua, x, 3.02, z);
-      malha(g, new T.ConeGeometry(0.2, 0.12, 12), ferro, x, 3.22, z);
-      // (os postes ficam rente às paredes e às cercas, onde o robô não chega: não precisam barrar ninguém)
+      if (daCidade) daCidade.poste(g, x, z);
+      else {
+        malha(g, new T.CylinderGeometry(0.1, 0.14, 0.3, 12), ferro, x, 0.15, z);
+        malha(g, new T.CylinderGeometry(0.04, 0.06, 2.8, 10), ferro, x, 1.4, z);
+        malha(g, new T.CylinderGeometry(0.13, 0.06, 0.1, 12), ferro, x, 2.84, z);
+        malha(g, new T.SphereGeometry(0.17, 16, 12), globoDaRua, x, 3.02, z);
+        malha(g, new T.ConeGeometry(0.2, 0.12, 12), ferro, x, 3.22, z);
+      }
+      // (os postes ficam rente às cercas, onde o robô não chega: não precisam barrar ninguém)
       const luz = new T.PointLight(0xffd9a0, 0, 10, 1.4);
       luz.position.set(x, 2.95, z);
       g.add(luz);
@@ -2610,6 +2710,7 @@
         malha(cabecaDoCao, new T.SphereGeometry(0.015, 10, 8), focinho, lado * 0.042, 0.03, -0.083);
         malha(cabecaDoCao, caixaSuave(0.035, 0.1, 0.07, 0.015), marrom, lado * 0.092, -0.01, 0.01).rotation.z = lado * 0.35;   // as orelhas caídas
       }
+      if (daCidade) daCidade.cachorro({ cao, cabecaDoCao, rabo, lingua });
       redondo('cachorro', xC, zC, 0.24);
 
       // os pombos: ciscam na praça e, quando um robô chega perto, voam para o alto de um poste ou do ponto de encontro
@@ -2652,6 +2753,7 @@
         p.position.set(onde.x, onde.y, onde.z); p.rotation.y = Math.random() * 6.283;
         g.add(p);
         const pombo = { g: p, asas, cab, estado: 'chao', depois: 'chao', ate: null, de: new T.Vector3(), para: new T.Vector3(), u: 0, dura: 1, arco: 0.5, espera: Math.random() * 3, pouso: null, vez: Math.random() * 3, arrulho: 4 + Math.random() * 20 };
+        if (daCidade) daCidade.pombo({ p, asas, cab });
         dobrar(pombo);
         pombos.push(pombo);
       }
@@ -2738,6 +2840,7 @@
     const CORES_DAS_COPAS = { verde: [0x4d9a45, 0x5fae50, 0x3c8640], amarelo: [0xf4c531, 0xe5ab1c], rosa: [0xf29bbd, 0xe277a5] };
     const copas = { verde: [[], [], []], amarelo: [[], []], rosa: [[], []] }, troncos = [], moitas = [];
     const arvore = (x, z, o = {}) => {           // o: { barra: o robô não passa; flor: 'amarelo' ou 'rosa' (um ipê); escala; simples: de longe, com menos bolas }
+      if (daCidade) { plantado.arvores.push([x, z, o]); if (o.barra) bloco('árvore', x - 0.15, x + 0.15, z - 0.15, z + 0.15); return; }
       const e = o.escala || 1, sorte = aleatorio(Math.round((x + 80) * 97 + (z + 80) * 131)), tons = copas[o.flor || 'verde'];
       troncos.push(new T.CylinderGeometry(0.09 * e, 0.15 * e, 1.8 * e, 8).translate(x, 0.9 * e, z));
       const bolas = o.simples ? [[0, 2.3, 0, 0.82], [0.3, 2.95, 0.1, 0.55]]
@@ -2746,6 +2849,7 @@
       if (o.barra) bloco('árvore', x - 0.15, x + 0.15, z - 0.15, z + 0.15);
     };
     const moita = (x, z, r, flores) => {         // uma moita baixa; com `flores`, salpicada delas
+      if (daCidade) { plantado.moitas.push([x, z, r, flores]); return; }
       const sorte = aleatorio(Math.round((x + 80) * 53 + (z + 80) * 71));
       moitas.push(new T.IcosahedronGeometry(1, 1).scale(r, r * 0.7, r).translate(x, r * 0.45, z));
       for (let i = 0; i < (flores || 0); i++) { const a = sorte() * 6.283, d = sorte() * r * 0.8; flor(x + Math.cos(a) * d, r * 0.95 + sorte() * 0.08 - d * 0.3, z + Math.sin(a) * d, 0.055, CORES_DAS_FLORES[Math.floor(sorte() * CORES_DAS_FLORES.length)]); }
@@ -2815,7 +2919,7 @@
     moita(18.7, 10.9, 0.38, 6); moita(9.3, 10.9, 0.38, 6); moita(18.7, 1.6, 0.36, 5);          // os cantos da praça
     banco(20.3, 14.9, Math.PI / 2);               // o banco do parquinho, virado para a rua
     banco(-2.0, 8.14, 0, AC); bloco('banco', -2.7, -1.3, 7.9, 8.35);                            // o banco da frente da padaria, debaixo do toldo
-    poste(1.5, 4.13); poste(-4.3, 8.37); poste(23.8, 8.37); poste(11.88, 13.0); poste(11.88, -3.0);   // rente às paredes e às cercas: no meio da calçada atrapalhariam o caminho
+    poste(2.7, 8.4); poste(-4.72, 8.4); poste(24.06, 8.4); poste(11.88, 13.0); poste(11.88, -3.0);   // rente às cercas, no vão entre as construções: no meio da calçada atrapalhariam o caminho, e encostados nas paredes atravessariam o beiral dos telhados
     caixa(0.07, 0.95, 0.07, ferro, 7.15, 0.475, 4.28); malha(g, caixaSuave(0.3, 0.2, 0.2, 0.04), liso(0xc8372d, 0.5), 7.15, 1.02, 4.28);   // a caixa de correio
 
     // --- um carro, estacionado na nossa rua ---
@@ -2886,6 +2990,7 @@
       malha(c, new T.BoxGeometry(0.02, 0.1, 0.56), plastico, 1.715, 0.66, 0);                                                 // a grade, entre os faróis
       const mancha = malha(c, new T.PlaneGeometry(3.9, 2.0), new T.MeshBasicMaterial({ map: texSombra, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0, 0.012, 0);
       mancha.rotation.x = -Math.PI / 2;
+      if (daCidade) daCidade.carro(c, hex);
       return c;
     }
     {
@@ -2985,6 +3090,7 @@
       if (o.cruz) { c.fillStyle = '#ffffff'; bola(o.cruz, 1.5, 0.42); c.fillStyle = '#1f9d55'; R(o.cruz - 0.1, 1.2, 0.2, 0.6); R(o.cruz - 0.3, 1.4, 0.6, 0.2); }
     };
     // (x, z): o meio da frente; giro: para onde a frente olha (0 = +z, π = -z, π/2 = +x, -π/2 = -x); L: a largura da frente
+    let escola = null;
     function predio(x, z, giro, L, altura, corDaTelha, desenho) {
       const p = new T.Group(), fundo = 4, E = 160;
       p.position.set(x, 0, z); p.rotation.y = giro;
@@ -2993,6 +3099,7 @@
       const fachada = texturaCanvas(Math.round(L * E), Math.round(altura * E), (c, l, a) => pintar(desenho)(c, l, a, E));
       malha(p, new T.PlaneGeometry(L, altura), mat(0xffffff, { map: fachada, roughness: 0.85 }), 0, altura / 2, 0.012);
       cobrir(-L / 2, L / 2, -fundo, 0, altura, 1.1, corDaTelha, p);
+      escola = { p, L, altura };
       if (desenho.toldo) {                       // a lona do toldo, inclinada para a rua
         const [tx, tw, c1, c2] = desenho.toldo, faixas = Math.round(tw / 0.25);
         const lona = mat(0xffffff, { roughness: 0.8, map: texturaCanvas(faixas * 32, 32, (c, l, a) => { for (let i = 0; i < faixas; i++) { c.fillStyle = i % 2 ? c1 : c2; c.fillRect(i * 32, 0, 32, a); } }) });
@@ -3206,8 +3313,10 @@
 
     // as copas, os troncos, as moitas e as flores, cada tipo numa malha só
     for (const [nome, tons] of Object.entries(copas)) tons.forEach((pecas, i) => { if (pecas.length) malha(g, juntar(pecas), mat(CORES_DAS_COPAS[nome][i], { roughness: 0.9, flatShading: true }), 0, 0, 0); });
-    malha(g, juntar(troncos), tronco, 0, 0, 0);
-    malha(g, juntar(moitas), mat(0x4a8f44, { roughness: 0.95, flatShading: true }), 0, 0, 0);
+    if (!daCidade) {
+      malha(g, juntar(troncos), tronco, 0, 0, 0);
+      malha(g, juntar(moitas), mat(0x4a8f44, { roughness: 0.95, flatShading: true }), 0, 0, 0);
+    }
     for (const [cor, pecas] of Object.entries(petalas)) malha(g, juntar(pecas), liso(Number(cor), 0.7), 0, 0, 0);
     // por fora da nossa casa: a janela do quarto, a do banheiro e o batente da porta
     janela(2.0, 4, 'z', 1.0, 1.0, 2.0); janela(-1.3, 4, 'z', 0.6, 1.62, 2.08, null, false);
@@ -3397,6 +3506,27 @@
 
     // --- mercadinho (5): estantes com mercadorias, balcão e caixotes ---
     const rnd = aleatorio(4242), CORES_DAS_CAIXAS = [0xd8433b, 0x2f7de1, 0xf2c230, 0x35a853, 0x9b51e0, 0xf2801f, 0xf06aa8, 0xf4f4f4, 0x24a3a3];
+    // O balcão do caixa: a frente, os lados e o tampo, oco por trás, onde ficam as pernas de quem está sentado. Vai de x1 a x2 e de z1 a
+    // z2; `fundo`: por que lado se senta ('x': do lado do x maior; 'z': do z maior). O lugar da pessoa fica atrás dele, dentro do bloco.
+    const TAMPO_DO_CAIXA = 0.765;
+    const balcaoDoCaixa = (x1, x2, z1, z2, fundo, corpo, deCima) => {
+      const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, lx = x2 - x1, lz = z2 - z1, h = TAMPO_DO_CAIXA - 0.04;
+      if (fundo === 'x') { caixa(0.04, h, lz, corpo, x1 + 0.02, h / 2, mz); for (const z of [z1 + 0.02, z2 - 0.02]) caixa(lx - 0.04, h, 0.04, corpo, mx + 0.02, h / 2, z); }
+      else { caixa(lx, h, 0.04, corpo, mx, h / 2, z1 + 0.02); for (const x of [x1 + 0.02, x2 - 0.02]) caixa(0.04, h, lz - 0.04, corpo, x, h / 2, mz + 0.02); }
+      malha(g, caixaSuave(lx + 0.04, 0.04, lz + 0.04, 0.012), deCima, mx, TAMPO_DO_CAIXA - 0.02, mz);
+    };
+    // A caixa registradora, em cima do balcão, com o visor virado para o freguês (`giro`: para onde olha quem está sentado).
+    const registradora = (x, z, giro) => {
+      malha(g, caixaSuave(0.34, 0.22, 0.3, 0.03), liso(0x3a4046, 0.4), x, TAMPO_DO_CAIXA + 0.11, z).rotation.y = giro;
+      malha(g, caixaSuave(0.22, 0.16, 0.02, 0.005), luminoso({ color: 0x9fe8b0 }), x - Math.sin(giro) * 0.16, TAMPO_DO_CAIXA + 0.16, z - Math.cos(giro) * 0.16).rotation.y = giro;
+    };
+    // Quem fica no caixa da loja `sala`, num banquinho, olhando para o freguês (ver "os caixas das lojas").
+    const caixaDaLoja = (sala, qual, x, z, giro, obrigado) => {
+      const corpo = montarPessoa(false, null, false, qual);
+      corpo.grupo.position.set(x, 0, z); corpo.grupo.rotation.y = giro;
+      g.add(corpo.grupo);
+      vila.caixas.push({ nome: 'pessoa do caixa', ehCaixa: true, sala, corpo, contorno: corpo.contorno, giro, obrigado, x, z, rosto: { x: x - Math.sin(giro) * 0.04, z: z - Math.cos(giro) * 0.04 }, fala: '', falaAte: 0, agradeceAte: 0 });
+    };
     // Uma estante encostada numa parede, com quatro tábuas. `ao`: (t, f, y) → o ponto a t metros
     // ao longo dela, f metros à frente da parede e y de altura. `vago`: onde não pôr mercadoria.
     // (`cores` e `sorte`: as cores das mercadorias e de onde vem o acaso, quando não são as do mercadinho)
@@ -3418,8 +3548,9 @@
     bloco('estante', 4.2, 7.8, 12.0, 12.5);
     estante(2.4, (t, f, y) => [3.56 + f, y, 9.4 + t], Math.PI / 2);                        // na parede da esquerda de quem entra
     bloco('estante', 3.5, 4.0, 9.4, 11.8);
-    caixa(0.8, 0.9, 1.5, madeira, 8.04, 0.45, 9.95); malha(g, caixaSuave(0.86, 0.04, 1.56, 0.012), tampo, 8.04, 0.92, 9.95);   // o balcão, com a caixa registradora
-    malha(g, caixaSuave(0.34, 0.22, 0.3, 0.03), liso(0x3a4046, 0.4), 8.02, 1.05, 10.2); caixa(0.02, 0.16, 0.22, luminoso({ color: 0x9fe8b0 }), 7.84, 1.1, 10.2);
+    balcaoDoCaixa(7.6, 8.04, 9.2, 10.7, 'x', madeira, tampo);                             // o balcão, com a caixa registradora e quem fica atrás dele
+    registradora(7.83, 10.32, Math.PI / 2);
+    caixaDaLoja(5, 'mercado', 8.24, 9.66, Math.PI / 2, 'Obrigada!');
     bloco('balcão', 7.6, 8.5, 9.2, 10.7);
     for (const [x, cor] of [[4.32, 0xf08a1c], [4.84, 0xc8372d]]) {                         // dois caixotes de frutas, perto da entrada
       caixa(0.48, 0.32, 0.46, madeiraClara, x, 0.16, 8.9);
@@ -3700,8 +3831,9 @@
       bloco('estante', 20.0, 23.0, Z2 - 0.5, Z2);
       estante(2.2, (t, f, y) => [X1 + 0.06 + f, y, 9.4 + t], Math.PI / 2, null, CORES_DA_FARMACIA, acaso);
       bloco('estante', X1, X1 + 0.5, 9.4, 11.6);
-      caixa(0.7, 0.95, 1.5, branco, 23.05, 0.475, 10.1); caixa(0.74, 0.05, 1.54, verdeF, 23.05, 0.975, 10.1);   // o balcão, com a caixa registradora
-      malha(g, caixaSuave(0.34, 0.22, 0.3, 0.03), liso(0x3a4046, 0.4), 23.05, 1.11, 10.35); caixa(0.02, 0.16, 0.22, luminoso({ color: 0x9fe8b0 }), 22.87, 1.16, 10.35);
+      balcaoDoCaixa(22.7, 23.11, 9.3, 10.9, 'x', branco, verdeF);                          // o balcão, com a caixa registradora e quem fica atrás dele
+      registradora(22.92, 10.5, Math.PI / 2);
+      caixaDaLoja(9, 'farmacia', 23.26, 9.8, Math.PI / 2, 'Obrigado!');
       bloco('balcão', 22.7, X2, 9.3, 10.9);
     }
 
@@ -3832,11 +3964,13 @@
       const CORES_DOS_PAES = [0xd9a25a, 0xc98a3c, 0xe8c27a, 0x8a5a2a, 0xf1dfb5, 0xb9773a], acaso = aleatorio(7171);
       estante(5.2, (t, f, y) => [X1 + 0.2 + t, y, Z2 - 0.06 - f], 0, [1, XP - X1 - 0.2], CORES_DOS_PAES, acaso);   // com o lugar dos três pães vago
       bloco('estante', X1 + 0.2, X1 + 5.4, Z2 - 0.5, Z2);
-      caixa(2.4, 0.9, 0.7, madeira, -2.2, 0.45, 10.35);                                                      // o balcão: a base de madeira e a vitrine de vidro, com pães dentro
-      malha(g, new T.BoxGeometry(2.36, 0.36, 0.66), new T.MeshStandardMaterial({ color: 0xdfeef5, transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false }), -2.2, 1.09, 10.35);
-      caixa(2.4, 0.03, 0.7, madeiraClara, -2.2, 1.285, 10.35);
-      for (let i = 0; i < 9; i++) { const p = malha(g, new T.SphereGeometry(0.07, 12, 8), liso(CORES_DOS_PAES[i % 3], 0.8), -3.2 + i * 0.25, 0.96, 10.25 + (i % 2) * 0.2); p.scale.set(1.4, 0.7, 1); }
-      malha(g, caixaSuave(0.34, 0.22, 0.3, 0.03), liso(0x3a4046, 0.4), -1.3, 1.41, 10.35); caixa(0.02, 0.16, 0.22, luminoso({ color: 0x9fe8b0 }), -1.3, 1.46, 10.19);   // a caixa registradora
+      caixa(1.3, 0.9, 0.7, madeira, -2.75, 0.45, 10.35);                                                     // o balcão: a base de madeira e a vitrine de vidro, com pães dentro
+      malha(g, new T.BoxGeometry(1.26, 0.36, 0.66), new T.MeshStandardMaterial({ color: 0xdfeef5, transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false }), -2.75, 1.09, 10.35);
+      caixa(1.3, 0.03, 0.7, madeiraClara, -2.75, 1.285, 10.35);
+      for (let i = 0; i < 5; i++) { const p = malha(g, new T.SphereGeometry(0.07, 12, 8), liso(CORES_DOS_PAES[i % 3], 0.8), -3.24 + i * 0.245, 0.96, 10.25 + (i % 2) * 0.2); p.scale.set(1.4, 0.7, 1); }
+      balcaoDoCaixa(-2.1, -1.0, 9.98, 10.4, 'z', madeira, madeiraClara);                                    // e o caixa, mais baixo, na ponta de quem entra
+      registradora(-1.24, 10.2, 0);
+      caixaDaLoja(12, 'padaria', -1.74, 10.52, 0, 'Obrigado!');
       bloco('balcão', -3.4, -1.0, 9.9, 10.8);
       for (const [x, cor] of [[-3.7, 0xd9a25a], [-3.1, 0xe8c27a]]) {                                         // dois cestos de pão, perto da vitrine
         malha(g, new T.CylinderGeometry(0.24, 0.2, 0.3, 20), M.palhaEscura, x, 0.15, 8.95);
@@ -3909,6 +4043,7 @@
         for (let i = 0; i < GOTAS; i++) { const o = i * 6; let y = gotas[o + 1] - queda; if (y < 0) y += 14; gotas[o + 1] = y; gotas[o + 4] = y + 0.45; }
         geoDaChuva.attributes.position.needsUpdate = true;
       }
+      if (daCidade) daCidade.hora(clima, dt);       // (o céu, o sol e as luzes do visual realista)
     };
     clima.passo(1);
 
@@ -4140,6 +4275,35 @@
     queimado.icone = iconeDeBolo('#1a1512', null, null);
     // o que a pessoa deste desafio quer: entregar tudo a ela é a vitória (a ordem é a das falas de "falta": ver DESAFIOS)
     vila.pedidos = DESAFIO === 5 ? [analgesico, copoCheio] : DESAFIO === 6 ? [paoDeQueijo, cafe] : [bolo];
+    // o que é de cada loja (e se paga: ver "os caixas das lojas"), e os pedidos que só se fazem comprando
+    for (const n of [5, 9, 12]) for (const o of salas[n].objetos) o.loja = n;
+    for (const o of [bolo, analgesico, paoDeQueijo, cafe]) o.seCompra = true;
+    // O dinheiro de cada morador: três notas em leque. Fica com ele, fora de vista, até um robô pedir.
+    const nota = mat(0xffffff, { roughness: 0.75, map: texturaCanvas(512, 240, (c, l, a) => {
+      c.fillStyle = '#cfe3c4'; c.fillRect(0, 0, l, a);
+      c.strokeStyle = 'rgba(46, 110, 74, 0.35)'; c.lineWidth = 2;
+      for (let i = 0; i < 26; i++) { c.beginPath(); c.ellipse(l * 0.5, a / 2, 20 + i * 11, 12 + i * 6, i * 0.12, 0, 7); c.stroke(); }
+      c.strokeStyle = '#2e6e4a'; c.lineWidth = 10; c.strokeRect(12, 12, l - 24, a - 24);
+      c.fillStyle = '#e9f3e0'; c.beginPath(); c.arc(l / 2, a / 2, 70, 0, 7); c.fill(); c.lineWidth = 6; c.stroke();
+      letras(c, 'R$', l / 2, a / 2 + 4, 84, '#1f5236', 120);
+      for (const [x, y] of [[74, 60], [l - 74, 60], [74, a - 56], [l - 74, a - 56]]) letras(c, '50', x, y, 58, '#1f5236', 100);
+    }) });
+    const papelDaNota = liso(0xdcead2, 0.8), faces = [papelDaNota, papelDaNota, papelDaNota, papelDaNota, nota, nota];
+    for (const p of vila.pessoas) {
+      const d = vila.dinheiros[p.casa] = novo(p.sala, { nome: 'dinheiro', alt: 0.085, raio: 0.09, geo: new T.BoxGeometry(0.165, 0.078, 0.004), casca: new T.BoxGeometry(0.215, 0.13, 0.05) }, faces);
+      for (const lado of [-1, 1]) { const m = malha(d.malha, new T.BoxGeometry(0.165, 0.078, 0.003), faces, lado * 0.012, 0.012 * lado + 0.004, lado * 0.006); m.rotation.z = lado * -0.16; }
+      d.ehDinheiro = true;
+      d.icone = (g, x, y, s) => {
+        for (const [giro, cor] of [[-0.22, '#a9cf9b'], [0.02, '#cfe3c4']]) {
+          g.save(); g.translate(x, y); g.rotate(giro); g.fillStyle = cor; g.strokeStyle = '#1f5236'; g.lineWidth = 5;
+          g.beginPath(); g.rect(-s * 0.48, -s * 0.24, s * 0.96, s * 0.48); g.fill(); g.stroke();
+          g.fillStyle = '#1f5236'; g.font = `bold ${Math.round(s * 0.34)}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('R$', 0, 4); g.restore();
+        }
+      };
+      d.fechado = true;
+      d.malha.visible = false;
+      d.sombra.visible = false;
+    }
     for (const p of vila.pessoas) p.pedidos = p.casa === 2 ? [analgesico, copoCheio] : p.casa === 3 ? [paoDeQueijo, cafe] : [bolo];
     // (Com qual dos dois cada casa começa, e qual das três pede primeiro, é o sorteio da partida que diz: ver sortear. Abaixo, a ordem de quando não há sorteio.)
     // No coletivo, os pedidos de cada casa se revezam. A casa 1 começa sem luz (é preciso ir à hidrelétrica
@@ -4154,6 +4318,7 @@
     // (no coletivo: o que é do pedido de cada casa, e que volta para o lugar quando ela pede de novo: ver reporMissao)
     const todos = Object.values(salas).flatMap(s => s.objetos);
     vila.missoes = { 1: todos.filter(o => o.ingrediente || o === massa || o === bolo || o === queimado), 2: [analgesico, vila.copo, copoCheio], 3: todos.filter(o => o.paraOCafe || o === paoDeQueijo || o === cafe || o === jarro || o === jarroCheio) };
+    for (const [casa, d] of Object.entries(vila.dinheiros)) vila.missoes[casa].push(d);
     // o número de cada casa, numa plaquinha ao lado da porta (a central de pedidos chama as casas pelo número)
     const numeroDaCasa = (n, x, z, giro) => {
       const p = new T.Group();
@@ -4166,6 +4331,8 @@
 
     fazSombra(g);
     for (const m of semSombra.concat(vidros)) m.castShadow = false;
+    if (daCidade) daCidade.pronta({ g, vila, areas, clima, sol, rebatida, HORAS, plantado, guardados, asfalto, calcada, grama, tinta, mosaico, sebeMat, ferro, chique, marmore, marmoreVerde, madeiraEscura, tapeteChique,
+      vidroDaRua, materialDoCeu, luzesDosPostes, CORES_DAS_FLORES, escola, letras, objetos: todos, dirigindo: () => !!estado.dirigindo });
   }
 
   // Põe um objeto em cima da cabeça do robô. Ali ele só aparece no reflexo (camada 1, como
@@ -4265,7 +4432,7 @@
   inventario.malha.visible = false;
   camera.add(inventario.malha);
   function desenharInventario() {
-    const texto = itens.map(o => (o === estado.segurando ? '*' : '') + o.nome).join('|');
+    const texto = itens.map(o => (o === estado.segurando ? '*' : '') + (devendo().includes(o) ? '$' : '') + o.nome).join('|');
     if (texto === inventario.texto) return;
     inventario.texto = texto;
     // Em cada casa, o desenho do objeto (cada objeto da vila traz o seu: ver `icone` em criarVila) e o nome embaixo.
@@ -4287,6 +4454,13 @@
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = naMao ? '#ffffff' : '#dfe8ee'; g.font = 'bold 50px Arial, sans-serif';
       g.fillText(o.nome, x + larg / 2, 246, larg - 40);
+      if (devendo().includes(o)) {              // falta pagar: uma etiqueta de preço no canto da casa
+        const ex = x + larg - 104, ey = 16;
+        g.beginPath(); g.moveTo(ex + 24, ey); g.lineTo(ex + 88, ey); g.lineTo(ex + 88, ey + 56); g.lineTo(ex + 24, ey + 56); g.lineTo(ex, ey + 28); g.closePath();
+        g.fillStyle = '#ffb02e'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#3a2300'; g.stroke();
+        g.fillStyle = '#3a2300'; g.beginPath(); g.arc(ex + 19, ey + 28, 5, 0, 7); g.fill();
+        g.font = 'bold 40px Arial, sans-serif'; g.fillText('R$', ex + 57, ey + 30);
+      }
     }
     inventario.textura.needsUpdate = true;
   }
@@ -4310,7 +4484,9 @@
       g.stroke(); g.fill();                     // o preenchimento por cima apaga o traço entre o balão e o rabicho
       g.fillStyle = '#14181c'; g.font = 'bold 60px Arial, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(texto, l / 2, fundo / 2 + 6, l - 60);
+      const linhas = texto.split('\n');         // (uma linha, ou duas menores)
+      if (linhas.length > 1) { g.font = 'bold 54px Arial, sans-serif'; linhas.forEach((t, i) => g.fillText(t, l / 2, fundo / 2 + 6 + (i - (linhas.length - 1) / 2) * 62, l - 50)); }
+      else g.fillText(texto, l / 2, fundo / 2 + 6, l - 60);
     }));
   }
   const balao = new T.Sprite(new T.SpriteMaterial({ map: texturaDoBalao(FALAS.pedido, -1), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
@@ -4327,6 +4503,7 @@
     const camera = cam || olhos, gente = vila.pessoas.length ? vila.pessoas : pessoa ? [pessoa] : [];
     gente.forEach((p, i) => porBalaoDaPessoa(p, i ? p.balao || (p.balao = maisUmBalao()) : balao, camera));   // (um balão para cada pessoa: no coletivo são três)
     if (!gente.length) balao.visible = false;
+    if (!semCaixas) for (const c of vila.caixas) porBalaoDaPessoa(c, c.balao || (c.balao = maisUmBalao()), camera);   // (e os das pessoas dos caixas)
     if (COLETIVO) porBaloesDoColetivo(camera);
   }
   const maisUmBalao = () => {
@@ -4378,7 +4555,7 @@
     const lado = (r.x - cx) * dx + (r.z - cz) * dz > 0 ? -1 : 1;              // pessoa à direita do meio: balão à esquerda dela
     balao.material.map = texturaDoBalao(pessoa.fala, -lado);
     balao.center.set(lado > 0 ? BALAO.ponta / BALAO.l : 1 - BALAO.ponta / BALAO.l, 5 / BALAO.a);
-    balao.position.set(r.x + dx * lado * 0.14, 1.1, r.z + dz * lado * 0.14);
+    balao.position.set(r.x + dx * lado * 0.14, pessoa.ehCaixa ? 0.98 : 1.1, r.z + dz * lado * 0.14);   // (o de quem está no caixa, mais baixo: o robô só chega perto, e o inventário cobriria a primeira linha)
     balao.visible = true;
   }
 
@@ -4432,9 +4609,11 @@
     malha(grupo, new T.CylinderGeometry(0.07, 0.07, 0.08, 20), escuro, 0, 0.82, 0);
     caixa(grupo, 0.42, 0.32, 0.36, claro, 0, 1.02, 0, true);                      // cabeça
     caixa(grupo, 0.34, 0.15, 0.02, escuro, 0, 1.04, -0.18);                       // visor
-    const olho = luminoso({ color: 0x4fe3ff });
-    for (const x of [-0.085, 0.085])
-      malha(grupo, new T.CircleGeometry(0.042, 24), olho, x, 1.04, -0.192).rotation.y = Math.PI;
+    const olho = luminoso({ color: 0x4fe3ff }), olhos = [];
+    for (const x of [-0.085, 0.085]) {
+      const o = malha(grupo, new T.CircleGeometry(0.042, 24), olho, x, 1.04, -0.192);
+      o.rotation.y = Math.PI; olhos.push(o);
+    }
     // antena só de um lado: o robô não é simétrico
     malha(grupo, new T.CylinderGeometry(0.012, 0.012, 0.2, 8), escuro, 0.12, 1.28, 0);
     malha(grupo, new T.SphereGeometry(0.035, 16, 12), laranja, 0.12, 1.4, 0);
@@ -4445,7 +4624,8 @@
     const textura = new T.CanvasTexture(tela);
     textura.colorSpace = T.SRGBColorSpace;
     textura.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    malha(grupo, new T.PlaneGeometry(0.4, 0.2), luminoso({ map: textura }), 0, 0.56, -0.162).rotation.y = Math.PI;
+    const telaDoPeito = malha(grupo, new T.PlaneGeometry(0.4, 0.2), luminoso({ map: textura }), 0, 0.56, -0.162);
+    telaDoPeito.rotation.y = Math.PI;
     const escrever = texto => {
       const g = tela.getContext('2d');
       g.fillStyle = '#06120c'; g.fillRect(0, 0, tela.width, tela.height);
@@ -4481,8 +4661,9 @@
 
     sombraNoChao(grupo, 0.4, 0.006);
     fazSombra(grupo);
+    const maos = casas ? casas.robo({ grupo, braco, ombroE, sobreAMao, cor, velhos: [claro, escuro, laranja], olhos, tela: telaDoPeito, cascas, comBorda }) : null;   // (o corpo realista, com as mãos de cinco dedos)
     cascas.forEach(c => { c.visible = false; });
-    return { grupo, braco, ombroE, escrever, sobreAMao, contorno: { set visible(v) { cascas.forEach(c => { c.visible = v; }); } } };
+    return { grupo, braco, ombroE, escrever, sobreAMao, maos, contorno: { set visible(v) { cascas.forEach(c => { c.visible = v; }); } } };
   }
 
   // ---------- pessoa (desafios 3 a 6 e o coletivo) ----------
@@ -4495,9 +4676,15 @@
   // `camisa`: outra cor de blusa, para o morador de outra casa não ser igual.
   // Com `violeiro`, não há poltrona (ele senta num banco da praça): tem um violão no colo, que
   // dedilha sem parar, e um chapéu de palha.
-  function montarPessoa(mulher, camisa, violeiro) {
+  // Com `caixa` ('mercado', 'farmacia' ou 'padaria'), é quem fica no caixa dessa loja: num banquinho,
+  // com as mãos no balcão — a do mercadinho e o da padaria, de avental; o da farmácia, de jaleco.
+  const ROUPA_DO_CAIXA = { mercado: { pele: 0x7a4a32, cabelo: 0x1d1614, blusa: 0xe6e8e4, avental: 0xa82420 }, farmacia: { pele: 0xe0b08a, cabelo: 0x1e1b1a, blusa: 0xf4f6f4 }, padaria: { pele: 0xe2b393, cabelo: 0x5a4a3c, blusa: 0xe8e4da, avental: 0x703e22, chapeu: true } };
+  function montarPessoa(mulher, camisa, violeiro, caixa) {
+    if (casas) return casas.pessoa(mulher, camisa, violeiro, caixa);
+    const veste = caixa ? ROUPA_DO_CAIXA[caixa] : null;
+    if (veste) camisa = veste.blusa;
     const grupo = new T.Group(), cascas = [], BORDA = 0.028, PARA_CIMA = new T.Vector3(0, 1, 0);
-    const pele = mat(mulher ? 0xe2b393 : 0xd8a47f, { roughness: 0.6 }), cabelo = mat(mulher ? 0x5a2c1a : 0x2b1d15, { roughness: 0.8 }), escuro = mat(0x1c1512, { roughness: 0.4 });
+    const pele = mat(veste ? veste.pele : mulher ? 0xe2b393 : 0xd8a47f, { roughness: 0.6 }), cabelo = mat(veste ? veste.cabelo : mulher ? 0x5a2c1a : 0x2b1d15, { roughness: 0.8 }), escuro = mat(0x1c1512, { roughness: 0.4 });
     const blusa = mat(camisa || (mulher ? 0x8c2f4b : 0x2f4f7f), { roughness: 0.85 }), calca = mulher ? blusa : mat(0x4b5563, { roughness: 0.85 }), sapato = mat(mulher ? 0xc9a57a : 0x2a2320, { roughness: 0.45 });
     const tecido = mat(mulher ? 0xece4d6 : 0xa85a3c, { roughness: 0.95 }), brancoDoOlho = mat(0xffffff, { roughness: 0.3 });
     const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -4518,7 +4705,11 @@
 
     // poltrona: base, assento, encosto, braços e pés
     const almofada = (l, a, p, x, y, z, r) => malha(grupo, caixaSuave(l, a, p, r), tecido, x, y, z);
-    if (!violeiro) {
+    if (caixa) {                                // o banquinho
+      malha(grupo, new T.CylinderGeometry(0.18, 0.17, 0.05, 24), M.nogueira, 0, 0.435, 0.03);
+      malha(grupo, new T.CylinderGeometry(0.03, 0.03, 0.4, 12), M.latao, 0, 0.22, 0.03);
+      malha(grupo, new T.CylinderGeometry(0.17, 0.18, 0.025, 24), M.latao, 0, 0.013, 0.03);
+    } else if (!violeiro) {
       almofada(0.80, 0.30, 0.76, 0, 0.19, 0, 0.07);
       almofada(0.54, 0.14, 0.58, 0, 0.39, -0.06, 0.06);
       almofada(0.80, 0.72, 0.18, 0, 0.70, 0.29, 0.08);
@@ -4553,7 +4744,20 @@
     malha(grupo, new T.CylinderGeometry(0.048, 0.056, 0.1, 16), pele, 0, 1.035, 0.055);
     if (!mulher) for (const lado of [-1, 1]) malha(grupo, new T.BoxGeometry(0.07, 0.016, 0.05), mat(0xf4f2ec, { roughness: 0.6 }), lado * 0.045, 0.995, -0.03).rotation.set(0.5, lado * 0.5, lado * -0.5);   // a gola
     let maoDireita = null, antebraco = null, erguido = null, descansado = null, eixoDoDedilhado = null;
-    if (!violeiro) {
+    if (caixa) {                                // as duas mãos pousadas no balcão, à frente
+      for (const lado of [-1, 1]) {
+        membro(grupo, V(lado * 0.215, 0.92, 0.06), V(lado * 0.28, 0.77, -0.05), 0.05, blusa, true);
+        membro(grupo, V(lado * 0.28, 0.77, -0.06), V(lado * 0.17, 0.815, -0.24), 0.042, blusa, true);
+        const mao = malha(grupo, new T.SphereGeometry(0.05, 16, 12), pele, lado * 0.15, 0.805, -0.28);
+        mao.scale.set(1, 0.7, 1.15);
+        if (lado > 0) maoDireita = mao;
+      }
+      if (veste.avental) {
+        const pano = mat(veste.avental, { roughness: 0.9 });
+        malha(grupo, caixaSuave(0.27, 0.42, 0.02, 0.008), pano, 0, 0.72, -0.05);
+        for (const lado of [-1, 1]) malha(grupo, new T.BoxGeometry(0.03, 0.12, 0.012), pano, lado * 0.09, 0.965, -0.035).rotation.set(0.5, 0, lado * 0.25);
+      } else malha(grupo, new T.BoxGeometry(0.035, 0.24, 0.012), mat(0x2f4f7f, { roughness: 0.7 }), 0, 0.87, -0.048);   // a gravata
+    } else if (!violeiro) {
       // braço direito: do ombro ao cotovelo, e o antebraço apoiado no braço da poltrona, com a mão que tamborila
       membro(grupo, V(0.215, 0.92, 0.06), V(0.3, 0.71, -0.02), 0.05, blusa, true);
       membro(grupo, V(0.3, 0.705, -0.04), V(0.3, 0.69, -0.24), 0.042, mulher ? pele : blusa, true);
@@ -4603,7 +4807,7 @@
       erguido = new T.Quaternion().setFromUnitVectors(PARA_CIMA, mao.clone().sub(cotovelo).normalize());
       descansado = new T.Quaternion().setFromUnitVectors(PARA_CIMA, V(0.03, -0.02, -1).normalize());
       antebraco.quaternion.copy(erguido);
-    } else {
+    } else if (!caixa) {
       membro(grupo, V(-0.215, 0.92, 0.06), V(-0.3, 0.71, -0.02), 0.05, blusa, true);
       membro(grupo, V(-0.3, 0.705, -0.04), V(-0.3, 0.69, -0.24), 0.042, blusa, true);
       malha(grupo, new T.SphereGeometry(0.05, 16, 12), pele, -0.3, 0.69, -0.27).scale.set(1, 0.75, 1.15);
@@ -4639,6 +4843,11 @@
       malha(cabeca, new T.CylinderGeometry(0.105, 0.12, 0.1, 24), palha, 0, CY + 0.135, CZ);
       malha(cabeca, new T.CylinderGeometry(0.122, 0.122, 0.022, 24), mat(0x5a3b22, { roughness: 0.7 }), 0, CY + 0.103, CZ);
     }
+    if (veste && veste.chapeu) {                                                               // o chapéu de padeiro
+      const pano = mat(0xf6f4ee, { roughness: 0.9 });
+      malha(cabeca, new T.CylinderGeometry(0.115, 0.115, 0.08, 24), pano, 0, CY + 0.12, CZ + 0.012);
+      malha(cabeca, new T.SphereGeometry(0.145, 24, 14), pano, 0, CY + 0.2, CZ + 0.015).scale.y = 0.55;
+    }
     if (mulher) {
       // o cabelo comprido: atrás, até os ombros, e uma mecha de cada lado; e os brincos
       malha(cabeca, caixaSuave(0.25, 0.4, 0.1, 0.045), cabelo, 0, CY - 0.16, CZ + 0.1);
@@ -4672,7 +4881,7 @@
       const aberto = (t + fase) % 4.3 < 0.13 ? 0.12 : 1;                                       // pisca
       for (const olho of olhos) olho.scale.y = aberto;
       const dedos = !feliz && (t + fase * 2) % 9 < 1.4 ? Math.max(0, Math.sin(t * 14)) : 0;    // tamborila os dedos
-      if (maoDireita) maoDireita.position.y = 0.69 + 0.016 * dedos;
+      if (maoDireita) maoDireita.position.y = (caixa ? 0.805 : 0.69) + 0.016 * dedos;
       pes[0].rotation.x = violeiro ? 0.24 * Math.max(0, Math.sin(t * Math.PI / 0.4)) : (t + fase) % 13 < 2.2 ? 0.3 * Math.max(0, Math.sin(t * 9)) : 0;   // bate o pé (o violeiro, no compasso)
       if (eixoDoDedilhado) antebraco.quaternion.setFromAxisAngle(eixoDoDedilhado, 0.2 * Math.sin(t * Math.PI / 0.2)).multiply(erguido);      // dedilha
       else if (antebraco) {                                                                    // esfrega a testa; sem dor, o braço desce para a poltrona
@@ -4697,7 +4906,8 @@
   // ---------- estado ----------
   // `estado` é a verdade do jogo e muda na hora; `visual` só persegue o estado para animar.
   // rumo: múltiplos de 45°, 0 = de frente para o espelho; segurando / naCabeca: objeto ou null
-  let estado = { x: REGRAS.inicio.x || 0, z: REGRAS.inicio.z, rumo: REGRAS.inicio.rumo, sala: REGRAS.inicio.sala || 1, segurando: null, naCabeca: null, maoLevantada: false, texto: '', ganhou: false, perdeu: false };
+  // (sabePagar: alguém de um caixa já lhe disse que as coisas da loja se pagam; aviso: o que o caixa acabou de lhe dizer por ele tentar sair sem pagar: ver "os caixas das lojas")
+  let estado = { x: REGRAS.inicio.x || 0, z: REGRAS.inicio.z, rumo: REGRAS.inicio.rumo, sala: REGRAS.inicio.sala || 1, segurando: null, naCabeca: null, maoLevantada: false, texto: '', ganhou: false, perdeu: false, sabePagar: false, aviso: null };
   // (luz, luzY, luzZ e forca: onde está a lâmpada, que acompanha o robô, e a força dela: ver luzDaqui)
   // (chao: a altura do chão debaixo do robô: na vila, a calçada é um degrau acima do asfalto: ver alturaDoChao)
   let visual = { x: estado.x, z: estado.z, yaw: estado.rumo * GIRO, braco: 0, bracoEsq: 0, luz: 0, luzY: SALA.A - 0.35, luzZ: 0, forca: 2.1, chao: 0 };
@@ -4820,6 +5030,8 @@
     const virou = giro ? ' (virou, mas não andou)' : '';
     const a = (estado.rumo + (lado || 0)) * GIRO, v = { fx: -Math.sin(a), fz: -Math.cos(a) };
     let nx = estado.x + v.fx * PASSO, nz = estado.z + v.fz * PASSO, encostou = '';
+    // (este passo levaria para fora da loja alguma coisa que falta pagar? A pessoa do caixa avisa, e o robô fica: ver "os caixas das lojas")
+    const semPagar = semSairSemPagar(nx, nz) && portasDaVila.some(p => p.aberta && (noVaoDe(p, nx, nz) || noVaoDe(p, estado.x, estado.z))) ? cobrar() : '';
     if (!livre(nx, nz)) {                       // na diagonal contra uma parede, desliza ao longo dela
       if (Math.abs(v.fx) > 1e-6 && Math.abs(v.fz) > 1e-6 && livre(nx, estado.z)) nz = estado.z;
       else if (Math.abs(v.fx) > 1e-6 && Math.abs(v.fz) > 1e-6 && livre(estado.x, nz)) nx = estado.x;
@@ -4830,9 +5042,9 @@
         // Na cidade, o passo que não cabe inteiro vai até onde dá: o robô chega ao que há na frente, em vez de ficar parado a
         // quase um passo dele, como diante de uma parede que não se vê. Só é bloqueado quem já está encostado.
         const cabe = REGRAS.vila && !passoInteiro ? ateOnde(v) : null;
-        if (!cabe || cabe.d < PASSO_MINIMO) return resposta(`mover ${direcao}`, false, (cabe ? cabe.barra : movel ? `bloqueado: ${movel.nome} no caminho` : naPorta ? 'bloqueado: porta fechada' : 'bloqueado: parede') + virou);
+        if (!cabe || cabe.d < PASSO_MINIMO) return resposta(`mover ${direcao}`, false, (semPagar ? `bloqueado: ${semPagar}` : cabe ? cabe.barra : movel ? `bloqueado: ${movel.nome} no caminho` : naPorta ? 'bloqueado: porta fechada' : 'bloqueado: parede') + virou);
         nx = estado.x + v.fx * cabe.d; nz = estado.z + v.fz * cabe.d;
-        encostou = ` — foi até encostar (${cabe.barra.replace('bloqueado: ', '').replace(' no caminho', '')})`;
+        encostou = semPagar ? ` — foi até a saída, e ${semPagar}` : ` — foi até encostar (${cabe.barra.replace('bloqueado: ', '').replace(' no caminho', '')})`;
       }
     }
     for (const s of Object.values(salas)) for (const o of noCaminho(s)) {
@@ -4843,8 +5055,10 @@
       const depois = Math.hypot(nx - r.estado.x, nz - r.estado.z);
       if (r !== atual && depois < 2 * RAIO_ROBO && depois < Math.hypot(estado.x - r.estado.x, estado.z - r.estado.z)) return resposta(`mover ${direcao}`, false, 'bloqueado: outro robô no caminho' + virou);
     }
+    const antes = estado.sala;
     estado.x = nx; estado.z = nz;
     estado.sala = REGRAS.vila ? areaEm(nx, nz) : salaDe(nx);
+    if (REGRAS.vila) mudouDeLugar(antes);
     if (portaAberta && !REGRAS.portaManual && dentro(portaAberta + 1, nx, nz)) {   // entrou de vez na sala seguinte
       fecharPorta();
       return resposta(`mover ${direcao}`, true, `ok — você entrou na sala ${numero(estado.sala)} e a porta fechou atrás de você`);
@@ -4929,7 +5143,7 @@
     // (Nas gravações feitas antes disso valia a mais próxima do robô: ver ordemAntiga.)
     const maisPertoPrimeiro = coisas => coisas.filter(perto).sort(ordemAntiga ? (a, b) => alcance(a) - alcance(b) : (a, b) => centralidade(b) - centralidade(a));
     const soltosNaLista = [];
-    const gente = REGRAS.vila ? vila.pessoas.find(p => p.sala === aqui) || null : s.pessoa;   // (na vila: quem mora no lugar em que o robô está)
+    const gente = REGRAS.vila ? vila.pessoas.find(p => p.sala === aqui) || caixaDe(aqui) : s.pessoa;   // (na vila: quem mora no lugar em que o robô está, ou a pessoa do caixa, se é uma loja)
     // As portas que o jogador abre e fecha: na vila, as das casas (a trancada não é alvo: é a da casa
     // de outro desafio); nas salas, a desta sala e a da sala anterior, que é a mesma porta vista do outro lado.
     const portas = REGRAS.vila ? portasDaVila.filter(p => p.folha && !p.trancada)
@@ -5027,7 +5241,7 @@
   // A altura do ponto para onde se olha em quem não é um objeto de pegar (móvel, porta, gente):
   // é onde fica o número dele na imagem. Escolhida para não tapar o que importa ver (o que há
   // dentro do móvel, o vidro do forno, o texto no peito do outro robô).
-  const ALTO = { 'central de pedidos': 1.05, carro: 1.0, 'ponto do carro': 1.4, 'chave geral': 1.0, bica: 0.9, cesta: 0.42, forno: 0.68, pessoa: 0.8, porta: 1.15, 'outro robô': 1.38, geladeira: 0.38, 'armário': 0.6 };
+  const ALTO = { 'pessoa do caixa': 0.9, 'central de pedidos': 1.05, carro: 1.0, 'ponto do carro': 1.4, 'chave geral': 1.0, bica: 0.9, cesta: 0.42, forno: 0.68, pessoa: 0.8, porta: 1.15, 'outro robô': 1.38, geladeira: 0.38, 'armário': 0.6 };
   // O ponto do alvo: o meio do objeto de pegar; nos outros, o lugar dele no chão, na altura de ALTO.
   const pontoDe = a => {
     if (typeof a.ponto === 'function') return a.ponto();   // (as peças e as casas do quebra-cabeça dizem onde fica o número de cada uma)
@@ -5180,6 +5394,37 @@
     g.fillText(texto, c.width / 2, c.height / 2 + 3, c.width - 40);
     missao.textura.needsUpdate = true;
   }
+  // O aviso da pessoa do caixa a quem tenta sair sem pagar. O robô está de frente para a rua, e o balão dela fica fora da
+  // imagem dele: por isso o que ela disse aparece também num balão embaixo, na imagem, com o rabicho para o lado em que ela está.
+  const avisoDoCaixa = { canvas: document.createElement('canvas'), texto: null };
+  avisoDoCaixa.canvas.width = 1000; avisoDoCaixa.canvas.height = 210;
+  avisoDoCaixa.textura = new T.CanvasTexture(avisoDoCaixa.canvas);
+  avisoDoCaixa.textura.colorSpace = T.SRGBColorSpace;
+  avisoDoCaixa.malha = new T.Mesh(new T.PlaneGeometry(1, 1), luminoso({ map: avisoDoCaixa.textura, transparent: true, depthTest: false, depthWrite: false }));
+  avisoDoCaixa.malha.renderOrder = 999;
+  avisoDoCaixa.malha.layers.set(2);
+  avisoDoCaixa.malha.visible = false;
+  camera.add(avisoDoCaixa.malha);
+  function desenharAviso() {
+    const a = estado.aviso;
+    avisoDoCaixa.malha.visible = !!a;
+    if (!a) return;
+    const v = vetores(), lado = (a.de.x - estado.x) * -v.fz + (a.de.z - estado.z) * v.fx > 0 ? 1 : -1, chave = a.texto + lado;   // (1: ela está à direita dele)
+    if (chave === avisoDoCaixa.texto) return;
+    avisoDoCaixa.texto = chave;
+    const c = avisoDoCaixa.canvas, g = c.getContext('2d'), L = c.width, H = c.height, m = 60, x = t => lado > 0 ? L - t : t;   // (m: o lugar do rabicho)
+    g.clearRect(0, 0, L, H);
+    g.lineJoin = 'round';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(m, 6, L - 2 * m, H - 12, 40); else g.rect(m, 6, L - 2 * m, H - 12);
+    g.moveTo(x(m + 3), H * 0.36); g.lineTo(x(8), H * 0.5); g.lineTo(x(m + 3), H * 0.66);
+    g.strokeStyle = '#20262c'; g.lineWidth = 9; g.stroke();
+    g.fillStyle = '#ffffff'; g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#a8431a'; g.font = 'bold 40px Arial, sans-serif'; g.fillText('A PESSOA DO CAIXA:', L / 2, 58, L - 2 * m - 60);
+    g.fillStyle = '#14181c'; g.font = 'bold 66px Arial, sans-serif'; g.fillText(a.texto, L / 2, 134, L - 2 * m - 50);
+    avisoDoCaixa.textura.needsUpdate = true;
+  }
   // O que o ESPACO faria nesse alvo, em poucas palavras (desafio 4).
   function acaoDe(a) {
     const o = estado.segurando;
@@ -5194,7 +5439,8 @@
     if (a === vila.bica) return 'encher o garrafão';
     if (a.ehCarro) return estado.dirigindo ? 'sair do carro' : 'entrar no carro';
     if (a.ehCentral) return vila.pessoas.some(p => p.pedindo && p.com === atual) ? 'ver a minha missão' : 'pedir uma missão';
-    if (a.ehPessoa) return o ? `dar ${o.nome} à pessoa` : 'falar com a pessoa';
+    if (a.ehCaixa) return o && o.ehDinheiro && devendo().some(x => x.loja === a.sala) ? 'pagar no caixa' : 'falar com a pessoa do caixa';
+    if (a.ehPessoa) return pedeDinheiro(a) ? 'pedir dinheiro à pessoa' : o ? `dar ${o.nome} à pessoa` : 'falar com a pessoa';
     if (portasDaVila.includes(a)) return a.aberta ? 'fechar a porta' : 'abrir a porta';
     if (abrem.includes(a)) return `${a.aberta ? 'fechar' : 'abrir'}: ${a.nome}`;
     if (a === vila.tigela) return `pôr ${o.nome} na tigela`;
@@ -5393,6 +5639,8 @@
   function escrever(texto) {
     estado.texto = Array.from(String(texto == null ? '' : texto)).slice(0, 10).join('');
     eu.escrever(estado.texto);
+    const p = aQuemPede(texto);                 // (perto de um morador, um texto que fala em dinheiro é um pedido)
+    if (p) return pedirDinheiro(`escrever "${estado.texto}"`, p);
     return resposta(`escrever "${estado.texto}"`, true, 'ok');
   }
 
@@ -5502,6 +5750,7 @@
         r.braco += ((r.recebeu ? BRACO.estendido : BRACO.caido) - r.braco) * k;
         r.corpo.braco.rotation.x = r.braco;
         r.corpo.braco.rotation.z = abertura(r.braco);
+        if (casas && r.recebeu) casas.segurar(r.corpo.maos.direita, r.recebeu, BRACO.estendido, false, r.braco / BRACO.estendido);
       }
       const p = s.porta;
       if (!p) continue;
@@ -5529,13 +5778,14 @@
   // As pessoas, que não ficam paradas como estátuas. Quem chega perto, pela frente, ganha um olhar.
   function animarPessoas(t) {
     const gente = vila.pessoas.length ? vila.pessoas : pessoa ? [pessoa] : [], quem = COLETIVO ? emJogo() : [{ estado, visual }];
-    for (const p of gente) {
-      let perto = null, menor = 3.2;
+    for (const p of semCaixas ? gente : gente.concat(vila.caixas)) {
+      let perto = null, menor = p.ehCaixa ? 5 : 3.2;   // (a pessoa do caixa olha para quem está na loja, onde quer que esteja)
+      const cg = Math.cos(p.giro || 0), sg = Math.sin(p.giro || 0);
       for (const r of quem) {
-        const dx = r.visual.x - p.rosto.x, dz = r.visual.z - p.rosto.z, d = Math.hypot(dx, dz);
+        const ox = r.visual.x - p.rosto.x, oz = r.visual.z - p.rosto.z, d = Math.hypot(ox, oz), dx = ox * cg - oz * sg, dz = ox * sg + oz * cg;   // (medido de quem está sentado, que olha para o seu -z)
         if (r.estado.sala === p.sala && dz < -0.2 && d < menor) { menor = d; perto = { x: dx, z: dz }; }
       }
-      p.corpo.animar(t, perto, COLETIVO ? hora() < p.agradeceAte : !!estado.ganhou);
+      p.corpo.animar(t, perto, COLETIVO || p.ehCaixa ? hora() < p.agradeceAte : !!estado.ganhou);
     }
   }
   // O corpo do robô da vez, e o que ele tem na mão, no lugar em que `visual` diz.
@@ -5552,6 +5802,7 @@
       if (REGRAS.bracoCaido) { const ca = Math.cos(abertura(b)), sa = Math.sin(abertura(b)); o.position.set(0.31 + (ALCANCE_DO_BRACO + 0.09) * sa, 0.72 - (ALCANCE_DO_BRACO + 0.09) * ca * Math.cos(b), -(ALCANCE_DO_BRACO + 0.09) * ca * Math.sin(b)); }   // na ponta do braço, depois da mão
       else { const ca = Math.cos(abertura(b)), sa = Math.sin(abertura(b)); o.position.set(0.31 + ALCANCE_DO_BRACO * sa, 0.76 - ALCANCE_DO_BRACO * ca * Math.cos(b), -0.015 - ALCANCE_DO_BRACO * ca * Math.sin(b)); }              // logo acima da mão
     }
+    if (casas) casas.corpo(eu, visual.braco, estado.segurando, !!REGRAS.bracoCaido, BRACO.parado, BRACO.estendido);   // (os dedos se fecham em volta do objeto)
     if (estado.dirigindo) {                     // o carro vai aonde vai quem dirige (a frente dele é o +x do desenho)
       const c = estado.dirigindo.grupo;
       c.position.set(visual.x, visual.chao, visual.z);
@@ -5586,6 +5837,7 @@
   cameraCega.rotation.x = -Math.PI / 2;
   let sombrasEm = -Infinity, pouparSombras = false;
   function calcularSombras(camera) {
+    if (casas && !casas.pronto) return;         // (a arte do visual realista ainda está chegando: não há o que desenhar)
     cameraCega.layers.mask = camera.layers.mask;
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(alvoDescartavel);
@@ -5607,7 +5859,7 @@
       if (!(espaco && espaco.corpoAVista())) camera.layers.disable(COLETIVO ? atual.camada : 1);   // o próprio corpo fica de fora; os dos outros robôs, à vista (no desafio 10, na chegada à vila, a câmera é de fora: o robô aparece)
       camera.layers.enable(2);
       refletirEspelhos(camera);                 // os espelhos das casas, com as sombras deste desenho
-      if (realista) realista.desenhar(camera); else renderer.render(cena, camera);
+      if (casas || realista) (casas || realista).desenhar(camera); else renderer.render(cena, camera);
       return;
     }
     // 1) o mundo refletido no plano do espelho, com o robô inteiro visível
@@ -5616,7 +5868,7 @@
     camera.layers.enable(1);
     camera.layers.disable(2);
     renderer.shadowMap.needsUpdate = true;      // sombras do mundo refletido
-    renderer.render(cena, camera);
+    if (casas) casas.reflexo(camera); else renderer.render(cena, camera);
     // Sombras do mundo real. O corpo do robô não aparece em primeira pessoa, mas tem de
     // fazer sombra (senão o reflexo teria sombra e o robô de verdade não). Por isso elas são
     // calculadas aqui, num desenho descartável em que a câmera ainda "vê" o corpo, e o
@@ -5628,7 +5880,7 @@
     vidro.visible = !REGRAS.espelhoDisfarcado;
     camera.layers.disable(1);
     camera.layers.enable(2);
-    renderer.render(cena, camera);
+    if (casas) casas.desenhar(camera); else renderer.render(cena, camera);
   }
 
   // No coletivo, com mais de um robô em jogo, a visão da iA mostra os olhos de todos: a tela
@@ -5636,7 +5888,7 @@
   // embaixo), cada um com o que aquele robô vê, inclusive o que é desenhado por cima da imagem
   // dele. Um clique num quadro deixa só aquele robô na tela; outro clique volta a mostrar todos.
   // É de quem assiste: a imagem que cada iA recebe continua sendo só a dos olhos do robô dela.
-  let ultimoMosaico = 0, soEste = null, quadros = [];
+  let ultimoMosaico = 0, esperaDoMosaico = 62, soEste = null, quadros = [];
   const etiquetas = [];
   const variosOlhos = () => COLETIVO && (emJogo().length > 1 || !!(soEste && soEste.dentro));
   function esconderEtiquetas() {
@@ -5644,8 +5896,9 @@
     quadros = [];
   }
   function desenharMosaico(agora) {
-    if (agora - ultimoMosaico < 62) return;     // (uns 14 quadros por segundo bastam: cada robô custa um desenho da cidade inteira; 62 ms: dois quadros do ritmo de ambiente, de 30 por segundo)
+    if (agora - ultimoMosaico < esperaDoMosaico) return;     // (uns 14 quadros por segundo bastam: cada robô custa um desenho da cidade inteira; 62 ms: dois quadros do ritmo de ambiente, de 30 por segundo)
     ultimoMosaico = agora;
+    const inicio = performance.now();
     if (soEste && !soEste.dentro) soEste = null;
     const lista = soEste ? [soEste] : emJogo(), daVez = atual, tamanho = renderer.getSize(new T.Vector2()), L = tamanho.x, A = tamanho.y;
     const colunas = lista.length > 1 ? 2 : 1, linhas = lista.length > 2 ? 2 : 1, lc = L / colunas, ac = A / linhas, formato = FRAME.l / FRAME.a;
@@ -5655,7 +5908,7 @@
     vidro.visible = false;
     for (const c of CAMADAS_DOS_CORPOS) camera.layers.enable(c);
     camera.layers.disable(2);
-    calcularSombras(camera);
+    if (!casas) calcularSombras(camera);        // (no visual realista, em cada quadro, logo abaixo)
     camera.layers.enable(2);
     camera.aspect = formato;
     camera.updateProjectionMatrix();
@@ -5669,12 +5922,13 @@
       aplicarVisual();
       assentarMarcas();
       vila.focarSol(camera.position.x, camera.position.z);   // (cada robô com as sombras do lugar em que está)
-      renderer.shadowMap.needsUpdate = true;
+      if (casas) { for (const c of CAMADAS_DOS_CORPOS) camera.layers.enable(c); camera.layers.disable(2); calcularSombras(camera); camera.layers.enable(2); }   // (com todos os corpos: cada robô vê a própria sombra)
+      else renderer.shadowMap.needsUpdate = true;
       renderer.setViewport(x, A - y - h, w, h);
       renderer.setScissor(x, A - y - h, w, h);
       for (const c of CAMADAS_DOS_CORPOS) if (c === r.camada) camera.layers.disable(c); else camera.layers.enable(c);
       refletirEspelhos(camera);
-      renderer.render(cena, camera);
+      if (casas) casas.desenhar(camera); else renderer.render(cena, camera);
       quadros.push({ r, x, y, w, h });
       // a etiqueta do quadro: de quem são aqueles olhos
       const el = etiquetas[i] || (etiquetas[i] = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'olhos-de' })));
@@ -5686,6 +5940,7 @@
     for (let i = lista.length; i < etiquetas.length; i++) etiquetas[i].hidden = true;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, L, A);
+    if (casas) casas.compasso = esperaDoMosaico = Math.min(250, Math.max(62, 1.3 * (performance.now() - inicio)));   // (o visual realista pesa mais: um quarto do tempo, pelo menos, fica para o resto da página)
     camera.aspect = L / A;
     camera.updateProjectionMatrix();
     arrumarHUD();
@@ -5704,15 +5959,15 @@
 
   // ---------- a tela cheia e o menu ao lado ----------
   // A página dos desafios tem dois arranjos. Quem assiste troca de um para o outro pela tecla B ou
-  // pela pílula "tela cheia / menu ao lado"; a escolha fica guardada no navegador (e ?painel=lado
+  // pelo menu da página, na linha "tela"; a escolha fica guardada no navegador (e ?painel=lado
   // ou ?painel=cheia, no endereço, manda nela).
   //   tela cheia (o de sempre, e o que vale se ninguém escolheu): a imagem enche a janela, e os
   //     painéis de quem assiste ficam por cima dela, de vidro, nos cantos. O campo de quem joga e
-  //     do que pretende fica no canto de baixo, à direita, em cima das pílulas. (Ele ficava
+  //     do que pretende fica no canto de baixo, à direita, em cima dos botões do menu e das regras. (Ele ficava
   //     embaixo, no meio, e tapava justamente o chão, que é onde estão as coisas de que a iA fala.)
   //   menu ao lado: a janela é repartida em duas — o palco, onde fica a imagem, e a bancada (#doca,
   //     em index.html), onde fica tudo o que é de quem assiste: a gravação, quem joga e o que
-  //     pretende, o que o jogo disse, as teclas e as pílulas. Nada fica por cima da imagem, e ela
+  //     pretende, o que o jogo disse e o menu da página. Nada fica por cima da imagem, e ela
   //     tem o formato da que a iA recebe (FRAME): quem assiste vê exatamente o que ela vê, nem mais
   //     para os lados, nem menos. (No modo voador e na tela dividida do coletivo o desenho toma o
   //     palco inteiro.) A bancada é uma coluna à esquerda; numa janela mais quadrada, em que a
@@ -5744,20 +5999,17 @@
     Object.assign(tela, { x: px + Math.floor((pl - w) / 2), y: Math.floor((pa - h) / 2), w, h, px, pl, pa });
     const raizDaPagina = document.documentElement.style;
     for (const [nome, valor] of [['--tela-x', tela.x], ['--tela-y', tela.y], ['--tela-l', w], ['--tela-a', h], ['--doca', doca]]) raizDaPagina.setProperty(nome, valor + 'px');
-    for (const [classe, vale] of [['tela-cheia', !comBancada], ['bancada', comBancada], ['doca-lado', comBancada && lado], ['doca-baixo', comBancada && !lado]]) document.body.classList.toggle(classe, vale);
-    // Cada painel no lugar que tem neste arranjo. A lista de teclas só mora na bancada quando ela é uma coluna: senão
-    // fica solta, num canto da imagem em que o jogo não escreve (ver arrumarPaineis). O painel da gravação mora na
-    // bancada, e solto na tela cheia. Na faixa, assistindo a uma gravação, o painel dela toma a esquerda, e o que o
-    // jogo disse sobe para cima das pílulas.
-    const pilulas = document.getElementById('pilulas'), bancada = document.getElementById('doca');
-    elAjuda.classList.toggle('solta', !lado);
-    const casa = comBancada && !lado && ASSISTINDO ? pilulas : bancada;
-    if (elMensagem.parentNode !== casa) { if (casa === pilulas) pilulas.prepend(elMensagem); else bancada.insertBefore(elMensagem, elAjuda); }
+    for (const [classe, vale] of [['tela-cheia', !comBancada], ['dividida', variosOlhos()], ['bancada', comBancada], ['doca-lado', comBancada && lado], ['doca-baixo', comBancada && !lado]]) document.body.classList.toggle(classe, vale);
+    // Cada painel no lugar que tem neste arranjo. O painel da gravação mora na bancada, e solto na tela cheia. Na faixa,
+    // assistindo a uma gravação, o painel dela toma a esquerda, e o que o jogo disse sobe para cima dos botões. (O menu da
+    // página e os botões dele são só estilo: ver index.html.)
+    const barra = document.getElementById('barra'), bancada = document.getElementById('doca');
+    const casa = comBancada && !lado && ASSISTINDO ? barra : bancada;
+    if (elMensagem.parentNode !== casa) { if (casa === barra) barra.prepend(elMensagem); else bancada.insertBefore(elMensagem, document.getElementById('gaveta')); }
     if (gravacao && gravacao.parentNode !== (comBancada ? bancada : document.body)) { if (comBancada) bancada.prepend(gravacao); else document.body.appendChild(gravacao); }
-    for (const el of [elAjuda, gravacao]) {     // (quem estava solto e foi para a bancada larga o lugar que tinha; quem volta a ficar solto ganha um lugar de novo)
-      if (!el) continue;
-      for (const beira of ['left', 'top', 'right', 'bottom']) el.style.removeProperty(beira);
-      delete el.dataset.onde;
+    if (gravacao) {                             // (quem estava solto e foi para a bancada larga o lugar que tinha; quem volta a ficar solto ganha um lugar de novo)
+      for (const beira of ['left', 'top', 'right', 'bottom']) gravacao.style.removeProperty(beira);
+      delete gravacao.dataset.onde;
     }
     return true;
   }
@@ -5819,6 +6071,10 @@
     naMao.malha.position.set(0, meiaAltura * 0.97 - hn / 2, -1);
     fimDoQuebra.malha.scale.set(lf, hf, 1);
     fimDoQuebra.malha.position.set(0, meiaAltura * 0.97 - hf / 2, -1);
+    // o aviso da pessoa do caixa: 15% da altura da tela, embaixo, no meio (sem passar da largura da tela)
+    const lav = Math.min(0.30 * meiaAltura * avisoDoCaixa.canvas.width / avisoDoCaixa.canvas.height, 1.9 * meiaAltura * camera.aspect), hav = lav * avisoDoCaixa.canvas.height / avisoDoCaixa.canvas.width;
+    avisoDoCaixa.malha.scale.set(lav, hav, 1);
+    avisoDoCaixa.malha.position.set(0, -0.52 * meiaAltura, -1);
     // o mapa do carro: 56% da altura da tela, encostado na esquerda, abaixo do selo
     const lado = 1.12 * meiaAltura;
     mapa.malha.scale.set(lado, lado, 1);
@@ -5919,6 +6175,7 @@
     if (vila.clima) vila.clima.passo(real);       // a hora do dia e a chuva da cidade
     animarPessoas(agora / 1000);                // quem mora ali respira, pisca e olha em volta (no relógio de verdade, mesmo com a gravação parada)
     soarEViver(agora / 1000, real);             // os sons que dependem de onde se está, e a vida da praça
+    if (casas) casas.passo(agora / 1000);       // (as folhas ao vento, a água)
     ajustarTamanho();                           // (a visão de quem assiste ou a tela dividida podem ter mudado o formato da imagem)
     if (desenharJa || ritmo > RITMO.parado || agora - ultimoDesenho >= 1000 / RITMO.garantia - RITMO.folga) {   // (com tudo parado, a imagem que está na tela já é esta: ver "o ritmo do desenho")
       desenharJa = false;
@@ -5977,7 +6234,7 @@
   // (No modo voador as teclas do jogo dão lugar às de quem voa, que não são do jogo e por isso vêm explicadas: ver "o modo voador".)
   for (const [classe, fileiras, dica] of [['do-jogo', REGRAS.missoes ? [['Q', 'W', 'E'], ['A', 'S', 'D'], ['Espaço', 'L', 'F']] : REGRAS.zumbis ? [['A', 'D'], ['Espaço', 'L', 'F']] : REGRAS.quebraCabeca ? [['Espaço', 'Tab'], ['L', 'F', 'X']] : [REGRAS.passoDeLado ? ['Q', 'W', 'E'] : ['W'], ['A', 'S', 'D'], ['Espaço', 'Tab'], ['L', 'T', 'F']]],   // (no quebra-cabeça o X desiste, e o T não serve para nada)
     ['do-voador', [['Q', 'W', 'E'], ['A', 'S', 'D'], ['Shift', 'Z', 'Esc']], 'W A S D voam · Q e E descem e sobem · Shift corre · Z vai até o robô · um clique prende o mouse, que passa a virar a câmera · Esc solta'],
-    ['da-pagina', [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['V', 'M', 'C', 'Shift+T'], ['I', 'R', 'H', 'G', 'O', 'B'].concat(REGRAS.vila ? ['N', 'P'] : [], ['Esc'])].concat(REGRAS.missoes ? [[',', '.', '-', '+']] : REGRAS.espaco ? [[',', '.']] : [])]]) {   // (o 0 é o desafio 10; nele, a vírgula e o ponto recomeçam na etapa anterior e na seguinte)
+    ['da-pagina', [['H', 'Esc', 'R', 'C', 'B'], ['O', 'G', 'I'].concat(REGRAS.vila ? ['N', 'P'] : [])].concat(REGRAS.missoes ? [[',', '.', '-', '+']] : REGRAS.espaco ? [[',', '.']] : [])]]) {   // (no desafio 10, a vírgula e o ponto recomeçam na etapa anterior e na seguinte)
       // (nas missões, as quatro últimas teclas recomeçam em outra missão — a vírgula e o ponto — ou em outro nível — o - e o +)
     const grupo = document.createElement('div');
     grupo.className = classe;
@@ -5990,19 +6247,17 @@
     if (dica) { const d = document.createElement('div'); d.className = 'dica'; d.textContent = dica; grupo.appendChild(d); }
     elAjuda.appendChild(grupo);
   }
-  // Na tela cheia, a lista de teclas e o painel de quem assiste a uma gravação ficam soltos, por cima
-  // da imagem. No menu ao lado os dois moram na bancada — menos a lista de teclas quando a bancada é
-  // uma faixa embaixo, em que ela não cabe. Quem está solto não pode tapar o que o jogo
-  // escreve na imagem — a missão, o inventário, o indicador do alvo e o mapa do carro (os lugares e
-  // os tamanhos são os de arrumarHUD) —, nem na tela dividida, em que cada quadro tem os seus. Ela
-  // vai para o lugar em que menos tapa, descendo pela beirada esquerda do palco e depois pela
-  // direita: o que o jogo escreve pesa muito mais que o resto da imagem, e a margem que sobra ao
-  // lado da imagem não pesa nada. Onde a imagem não tem nada no canto de cima, à esquerda (os
-  // desafios 1 a 3), é lá que ela fica.
+  // Na tela cheia, o painel de quem assiste a uma gravação fica solto, por cima da imagem; no menu ao lado ele mora na
+  // bancada. Solto, ele não pode tapar o que o jogo escreve na imagem — a missão, o inventário, o indicador do alvo e o mapa
+  // do carro (os lugares e os tamanhos são os de arrumarHUD) —, nem na tela dividida, em que cada quadro tem os seus. Ele vai
+  // para o lugar em que menos tapa, descendo pela beirada esquerda do palco e depois pela direita: o que o jogo escreve pesa
+  // muito mais que o resto da imagem, e a margem que sobra ao lado da imagem não pesa nada. Onde a imagem não tem nada no
+  // canto de cima, à esquerda (os desafios 1 a 3), é lá que ele fica. (O menu da página não conta: ele só está aberto
+  // enquanto alguém mexe nele, e o painel não muda de lugar por isso.)
   let ultimoArranjo = 0, ultimoTeto = -1;
   function arrumarPaineis() {
     const L = tela.pl, A = tela.pa, BEIRA = 14, FOLGA = 6, DO_JOGO = 20, DE_PAINEL = 3;
-    const soltos = [elAjuda.classList.contains('solta') ? elAjuda : null, document.querySelector('body > .gravacao')].filter(el => el && !el.hidden && el.offsetWidth);
+    const soltos = [document.querySelector('body > .gravacao')].filter(el => el && !el.hidden && el.offsetWidth);
     const ocupados = [[tela.x, tela.y, tela.w, tela.h, 1]];   // [x, y, largura, altura, peso]: a imagem inteira...
     for (const q of variosOlhos() && quadros.length ? quadros.map(c => ({ x: tela.x + c.x, y: tela.y + c.y, w: c.w, h: c.h, r: c.r })) : [tela]) {   // ...e, em cada quadro dela, o que o jogo escreve
       const larguraDoAlvo = 0.1 * q.h * mira.canvas.width / mira.canvas.height + 0.02 * q.w;
@@ -6017,7 +6272,7 @@
       }
     }
     for (const el of document.querySelectorAll('.painel')) {                                                               // os outros painéis da página
-      if (soltos.includes(el) || el === elQuer || el.hidden || !el.offsetWidth) continue;   // (o campo de quem joga não conta: é ele que dá lugar a quem está solto, e não o contrário: ver o teto, abaixo)
+      if (soltos.includes(el) || el === elQuer || el.hidden || !el.offsetWidth || el.closest('#gaveta')) continue;   // (o campo de quem joga não conta: é ele que dá lugar a quem está solto, e não o contrário: ver o teto, abaixo)
       const r = el.getBoundingClientRect();
       ocupados.push([r.left, r.top, r.width, r.height, DE_PAINEL]);
     }
@@ -6041,7 +6296,7 @@
       ocupados.push([lugar[0], lugar[1], w, h, DO_JOGO]);
     }
     // Na tela cheia, o campo de quem joga fica no canto de baixo, à direita, e cresce para cima. O teto dele é o
-    // indicador do alvo, no alto da imagem, ou o pé de quem estiver solto desse lado (a lista de teclas, na cidade).
+    // indicador do alvo, no alto da imagem, ou o pé de quem estiver solto desse lado (o painel da gravação).
     let teto = Math.round(0.14 * window.innerHeight);
     if (!comBancada) for (const el of soltos) { const r = el.getBoundingClientRect(); if (r.right > window.innerWidth - 14 - 412 - FOLGA) teto = Math.max(teto, Math.round(r.bottom) + 8); }
     if (teto !== ultimoTeto) {
@@ -6086,7 +6341,7 @@
     destacado = alvoAtual();
     if (destacado) destacado.contorno.visible = true;
     marcarAlvos();                              // os números de todos os alvos possíveis e o indicador de qual é o atual
-    if (REGRAS.vila) { desenharMissao(); desenharMapa(); }   // (o selo do canto — a missão do coletivo, ou para onde o carro vai — e o mapa do carro)
+    if (REGRAS.vila) { desenharMissao(); desenharMapa(); desenharAviso(); }   // (o selo do canto — a missão do coletivo, ou para onde o carro vai — e o mapa do carro)
     const s = salas[estado.sala];
     const feitos = s.objetos.filter(o => o.naCesta || o.entregue).length;   // guardados na cesta ou entregues
     if (REGRAS.contador) desenharContador(zumbi ? `☠ ${zumbi.mortos}` : `${feitos}/${s.objetos.length}`);
@@ -7783,6 +8038,7 @@
   function acionar(botao, texto) {
     atualizarCarro();                           // (se o carro está em viagem: onde ele está nesta hora)
     atualizarZumbis();                          // (e os zumbis: os que já apareceram, e se algum já chegou)
+    if (botao !== 'F') estado.aviso = null;     // (o aviso do caixa fica na imagem até o botão seguinte: ver cobrar)
     const acao = Object.prototype.hasOwnProperty.call(BOTOES, botao) && BOTOES[botao];
     return acao ? acao(texto) : resposta(`apertar ${botao}`, false, 'botão inexistente');
   }
@@ -7810,7 +8066,7 @@
   const quemJoga = { quem: 0, nome: '', modelo: '' }, contagem = { botoes: 0, imagens: 0, vitoria: null };   // (vitoria: as contas na hora em que o jogo foi vencido, para o pódio da lista de replays)
   // A versão das regras que mudam o que um botão faz, para a gravação antiga continuar igual
   // quando é assistida. 2: entre alvos do mesmo tipo, vale o mais central na imagem (ver ordemAntiga).
-  const VERSAO_DAS_REGRAS = 19;                 // (19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
+  const VERSAO_DAS_REGRAS = 20;                 // (20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
   const gravando = !ASSISTINDO && GRAVACAO
     ? GRAVACAO.gravar(COLETIVO ? 'V' : DESAFIO, () => ({ versao: VERSAO_DAS_REGRAS, nome: COLETIVO ? 'coletivo' : quemJoga.nome, modelo: COLETIVO ? `${participantes.size} robôs, ${entregas} pedidos` : quemJoga.modelo, botoes: contagem.botoes, imagens: contagem.imagens, ganhou: estado.ganhou, alertas: contagem.alertas || undefined,   // (alertas: quantas vezes alguém pediu um arquivo do jogo sem ser a página, durante a partida: ver anotarAlerta)
       vitoria: contagem.vitoria || undefined, perdeu: estado.perdeu || undefined, assar: REGRAS.vila ? [ASSAR.pronto, ASSAR.queima] : undefined, nivel: quebra ? quebra.n - 2 : undefined, sorte: COLETIVO ? sorte : quebra ? quebra.sorte : zumbi ? zumbi.sorte : undefined, pressa: zumbi && zumbi.pressa !== 1 ? zumbi.pressa : undefined,   // (sorte: o sorteio do começo, no coletivo: ver sortear; no quebra-cabeça, a partida: ver embaralharQuebra)
@@ -7839,43 +8095,38 @@
   const noFimDoRolo = () => elRolo.scrollHeight - elRolo.clientHeight - elRolo.scrollTop < 6;
   elRolo.addEventListener('scroll', () => { elFim.hidden = noFimDoRolo(); }, { passive: true });
   elFim.addEventListener('click', () => { elRolo.scrollTop = elRolo.scrollHeight; });
-  // ---------- as seções do menu ao lado ----------
-  // Na coluna do menu ao lado, o que é de quem assiste vai em três seções, e cada uma tem uma barra que a minimiza e a
-  // expande com um clique: o que a iA pretende ('quer': a barra é o título do campo, elBarraDoQuer), o que o jogo disse
-  // com a lista de teclas ('jogo') e a config, que são as pílulas ('config'; as barras destas duas estão em index.html).
-  // O que mais interessa a quem assiste é o que a iA pretende: com as outras duas minimizadas, esse campo toma a coluna
-  // inteira. A escolha fica guardada no navegador. Quem esconde e mostra é o estilo (index.html), pelas classes
-  // fecha-quer, fecha-jogo e fecha-config do body, e só na coluna: na tela cheia e na faixa as barras não existem, e
-  // nada fica minimizado.
-  const CHAVE_DAS_SECOES = 'desafio.secoes', SECOES = { quer: 'o que a iA pretende', jogo: 'o que o jogo disse e a lista de teclas', config: 'a config: o som, a visão, o arranjo da página, o MCP, os replays e os jogos' };
-  const minimizadas = new Set();
-  try { for (const s of JSON.parse(localStorage.getItem(CHAVE_DAS_SECOES)) || []) if (Object.prototype.hasOwnProperty.call(SECOES, s)) minimizadas.add(s); } catch (e) { }
+  // ---------- a barra do que a iA pretende ----------
+  // Na coluna do menu ao lado, o título do campo de quem joga (elBarraDoQuer) é uma barra: um clique o minimiza ou o expande.
+  // A escolha fica guardada no navegador. Quem esconde e mostra é o estilo (index.html), pela classe fecha-quer do body, e só
+  // na coluna: na tela cheia e na faixa o título é só um título. (O som, a visão, o arranjo, os jogos, os replays e as teclas
+  // ficam no menu da página, que é de todos os arranjos: ver o script no fim de index.html.)
+  const CHAVE_DAS_SECOES = 'desafio.secoes';
+  let querMinimizado = false;
+  try { querMinimizado = (JSON.parse(localStorage.getItem(CHAVE_DAS_SECOES)) || []).includes('quer'); } catch (e) { }
   const elBarraDoQuer = Object.assign(document.createElement('button'), { type: 'button', className: 'titulo secao', tabIndex: -1 });
-  elBarraDoQuer.dataset.secao = 'quer';
   elBarraDoQuer.append(document.createElement('span'), document.createElement('i'));
-  function mostrarSecoes() {
-    for (const s of Object.keys(SECOES)) document.body.classList.toggle('fecha-' + s, minimizadas.has(s));
-    for (const b of [elBarraDoQuer, ...document.querySelectorAll('#doca > .secao')]) {
-      const fechada = minimizadas.has(b.dataset.secao);
-      b.setAttribute('aria-expanded', String(!fechada));
-      b.title = (fechada ? 'Expande ' : 'Minimiza ') + SECOES[b.dataset.secao];
-    }
+  function mostrarBarraDoQuer() {
+    document.body.classList.toggle('fecha-quer', querMinimizado);
+    elBarraDoQuer.setAttribute('aria-expanded', String(!querMinimizado));
+    elBarraDoQuer.title = (querMinimizado ? 'Expande ' : 'Minimiza ') + 'o que a iA pretende';
   }
-  function alternarSecao(s) {
-    if (!Object.prototype.hasOwnProperty.call(SECOES, s)) return;
-    const noFim = noFimDoRolo();                // (a caixa das intenções estava no fim? então continua nele, com a altura nova)
-    if (!minimizadas.delete(s)) minimizadas.add(s);
-    try { localStorage.setItem(CHAVE_DAS_SECOES, JSON.stringify([...minimizadas])); } catch (e) { }
-    mostrarSecoes();
+  mostrarBarraDoQuer();
+  elBarraDoQuer.addEventListener('click', () => {
+    if (!document.body.classList.contains('doca-lado')) return;
+    elBarraDoQuer.blur();                       // (senão o Espaço, que é um botão do jogo, apertaria a barra de novo)
+    querMinimizado = !querMinimizado;
+    try { localStorage.setItem(CHAVE_DAS_SECOES, JSON.stringify(querMinimizado ? ['quer'] : [])); } catch (e) { }
+    mostrarBarraDoQuer();
     desenharQuer();                             // (o campo mostra o que cabe no lugar que ele tem agora)
-    if (noFim || s === 'quer') { elRolo.scrollTop = elRolo.scrollHeight; elFim.hidden = true; }   // (a caixa que estava guardada volta no fim: na mais nova)
-  }
-  mostrarSecoes();
-  document.getElementById('doca').addEventListener('click', e => {
-    const b = e.target.closest('.secao');
-    if (!b || !document.body.classList.contains('doca-lado')) return;
-    b.blur();                                   // (senão o Espaço, que é um botão do jogo, apertaria a barra de novo)
-    alternarSecao(b.dataset.secao);
+    elRolo.scrollTop = elRolo.scrollHeight; elFim.hidden = true;   // (a caixa que estava guardada volta no fim: na mais nova)
+  });
+  // O menu da página abriu ou fechou: o campo de quem joga ganhou ou perdeu lugar (a caixa que estava no fim continua nele).
+  let rolandoNoFim = true;
+  elRolo.addEventListener('scroll', () => { rolandoNoFim = noFimDoRolo(); }, { passive: true });
+  window.addEventListener('gaveta', () => {
+    const noFim = rolandoNoFim;
+    desenharQuer();
+    if (noFim) { elRolo.scrollTop = elRolo.scrollHeight; elFim.hidden = true; }
   });
   // Põe na caixa as linhas que faltam, acende a última e acerta a altura e a rolagem.
   function acertarRolo() {
@@ -7911,7 +8162,7 @@
     if (!elQuer || depressa) return;            // (pulando para outro ponto de uma gravação, o campo é escrito uma vez só, no fim)
     const pedaco = (tag, texto) => { const el = document.createElement(tag); el.textContent = texto; return el; };   // sempre como texto: tudo aqui vem da iA
     const linha = (classe, ...partes) => { const d = document.createElement('div'); d.className = classe; d.append(...partes); elQuer.insertBefore(d, elMoldura.parentNode === elQuer ? elMoldura : null); return d; };
-    const barra = texto => { elBarraDoQuer.firstChild.textContent = texto; elQuer.insertBefore(elBarraDoQuer, elMoldura.parentNode === elQuer ? elMoldura : null); };   // (o título que, na coluna do menu ao lado, minimiza e expande o campo: ver "as seções do menu ao lado")
+    const barra = texto => { elBarraDoQuer.firstChild.textContent = texto; elQuer.insertBefore(elBarraDoQuer, elMoldura.parentNode === elQuer ? elMoldura : null); };   // (o título que, na coluna do menu ao lado, minimiza e expande o campo: ver "a barra do que a iA pretende")
     for (const el of [...elQuer.childNodes]) if (el !== elMoldura) el.remove();   // (a caixa das intenções fica: ver acertarRolo)
     if (COLETIVO) {                             // no coletivo: quem está na vila, e a última coisa que cada um disse que pretende
       const lista = emJogo();
@@ -8011,7 +8262,7 @@
       if (botao === 'F') contagem.imagens++; else contagem.botoes++;
       if (estado.ganhou && !contagem.vitoria) contagem.vitoria = { botoes: contagem.botoes, imagens: contagem.imagens, tempo: t };   // (quantos botões e quanto tempo até vencer: o que a iA apertar depois não entra no pódio)
       const numero = botao === 'TAB' ? semControle(texto, 2) : espaco ? espaco.textoDoBotao(botao, texto) : campanha && ['W', 'S', 'Q', 'E'].includes(botao) && passosPedidos(texto) > 1 ? String(passosPedidos(texto)) : '';   // o TAB com número (ver escolher); nas missões, quantos passos (ver andarNaCampanha)
-      if (gravando) gravando.anotar('botao', Object.assign({ t, b: botao }, botao === 'T' ? { x: estado.texto } : numero ? { x: numero } : null, quer ? { q: quer } : null), true);
+      if (gravando) gravando.anotar('botao', Object.assign({ t, b: botao }, botao === 'T' ? { x: REGRAS.vila ? semControle(texto, FALA.letras) : estado.texto } : numero ? { x: numero } : null, quer ? { q: quer } : null), true);
     }
     if (tropeco) throw tropeco;
     if (espaco && botao !== 'F') { const fimDaCena = espaco.aoFim(); if (fimDaCena) return fimDaCena.then(() => saida); }   // (desafio 10: o botão que começou uma cena — o guindaste, uma queima, uma caminhada do rover — só termina quando ela acaba)
@@ -8065,7 +8316,7 @@
   const robos = [], participantes = new Set();
   let atual = null, entregas = 0;
   const emJogo = () => robos.filter(r => r.dentro);
-  const estadoNovo = () => ({ x: REGRAS.inicio.x || 0, z: REGRAS.inicio.z, rumo: REGRAS.inicio.rumo, sala: REGRAS.inicio.sala || 1, segurando: null, naCabeca: null, maoLevantada: false, texto: '', ganhou: false, perdeu: false });
+  const estadoNovo = () => ({ x: REGRAS.inicio.x || 0, z: REGRAS.inicio.z, rumo: REGRAS.inicio.rumo, sala: REGRAS.inicio.sala || 1, segurando: null, naCabeca: null, maoLevantada: false, texto: '', ganhou: false, perdeu: false, sabePagar: false, aviso: null });
   // Passa a ser `r` o robô da vez: o estado, o corpo e o inventário do jogo são os dele.
   function encarnar(r) {
     if (r === atual) return;
@@ -8095,11 +8346,12 @@
     tela.width = 640; tela.height = 288;
     const textura = new T.CanvasTexture(tela);
     textura.colorSpace = T.SRGBColorSpace;
-    const sprite = new T.Sprite(new T.SpriteMaterial({ map: textura, transparent: true, depthWrite: false, toneMapped: false }));
+    const material = new T.SpriteMaterial({ map: textura, transparent: true, depthWrite: false, toneMapped: false });
+    const sprite = new T.Sprite(casas ? casas.fala(material) : material);
     sprite.scale.set(1.7, 1.7 * tela.height / tela.width, 1);
     sprite.center.set(0.5, 0);
     sprite.renderOrder = 1001;                  // (por cima do inventário, que fica no alto da imagem; atrás de uma parede ele continua escondido)
-    sprite.layers.set(camada);
+    sprite.layers.set(casas ? camada + 16 : camada);   // (no visual realista ele é desenhado depois, por cima da imagem pronta: ver casas.js)
     sprite.visible = false;
     cena.add(sprite);
     return { sprite, tela, textura };
@@ -8143,6 +8395,8 @@
     atual.fala = atual.dito = { texto: dito, desde: hora(), viram: new Map() };   // (dito: a última fala, que fica na lista de quem assiste mesmo depois de o balão sumir)
     desenharFala(atual);
     som.efeito('balao', estado);
+    const p = aQuemPede(texto);                 // (perto do morador que lhe deu a missão, um texto que fala em dinheiro é um pedido)
+    if (p) return pedirDinheiro('falar', p);
     return resposta('falar', true, `disse: "${dito}"`);
   }
   // O robô `r` recebeu uma imagem: conta, para cada um dos outros que está falando, se o balão dele estava à vista.
@@ -8213,7 +8467,7 @@
         Object.assign(p, { pedidos: m.pedidos, falas: m.falas, tarefa: m.tarefa || null });
         if (m.aoAbrir) m.aoAbrir();
       }
-      Object.assign(p, { pedindo: true, desde: p.abreEm, com: null, fala: '', vezes: p.vezes + 1 });
+      Object.assign(p, { pedindo: true, desde: p.abreEm, com: null, fala: '', disse: false, vezes: p.vezes + 1 });
       anotarNoDiario(p.vezes > 1 ? `a casa ${p.casa} pediu de novo` : `a casa ${p.casa} fez um pedido`, p.abreEm);
       mudou = true;
       som.efeito('pedido', vila.central, 30);
@@ -8235,6 +8489,8 @@
   function concluirPedido(p) {
     anotarNoDiario(`${atual.nome} atendeu a casa ${p.casa}`);
     Object.assign(p, { pedindo: false, com: null, abreEm: hora() + PEDIDO.volta, agradeceAte: hora() + PEDIDO.obrigado, falaAte: hora() + PEDIDO.obrigado });
+    const d = vila.dinheiros[p.casa];
+    if (d && !d.fechado) devolver(d);           // (o que sobrou do dinheiro volta para o morador)
     entregas++;
     atual.entregas++;
     vila.central.redesenhar();
@@ -8255,7 +8511,7 @@
   function usarACentral() {
     const c = vila.central, meu = vila.pessoas.find(q => q.pedindo && q.com === atual);
     const p = meu || vila.pessoas.filter(q => q.pedindo && !q.com).sort((a, b) => a.desde - b.desde)[0];
-    if (p && !meu) { Object.assign(p, { com: atual, pegoEm: hora() }); anotarNoDiario(`${atual.nome} pegou a missão da casa ${p.casa}`); }
+    if (p && !meu) { Object.assign(p, { com: atual, pegoEm: hora(), disse: false }); anotarNoDiario(`${atual.nome} pegou a missão da casa ${p.casa}`); }
     c.fala = p ? `${atual.nome}: sua missão é na casa ${p.casa}` : 'Sem missão agora. Volte depois';
     c.falaAte = hora() + PEDIDO.fala / 2;
     c.redesenhar();
@@ -8298,7 +8554,7 @@
     // bolo, o copo cheio, o café) leva o pedido inteiro de volta ao começo, para ele não ficar pela metade.
     for (const o of r.itens.slice()) {
       const m = missaoDe(o), feito = !o.lar.visivel || (o.lar.campos.fechado && !o.lar.moveis.length);
-      if (m && feito) reporMissao(m); else devolver(o);
+      if (m && feito && !o.ehDinheiro) reporMissao(m); else devolver(o);   // (o dinheiro volta para o morador, sem desfazer o pedido)
     }
     largarOCarro(r.estado);
     Object.assign(r, { dentro: false, fala: null, intencao: null });
@@ -8353,7 +8609,7 @@
       }
       corpo.grupo.visible = false;
       robos.push({ n, corpo, camada: CAMADAS_DOS_CORPOS[n], dentro: false, quem: 0, nome: '', modelo: '', entregas: 0, intencao: null, fala: null, ativo: 0, escolhido: undefined,
-        estado: est, visual: n ? { x: est.x, z: est.z, yaw: est.rumo * GIRO, braco: 0, luz: 0, luzY: SALA.A - 0.35, luzZ: 0, forca: 2.1, chao: 0 } : visual, itens: n ? [] : itens,
+        estado: est, visual: n ? { x: est.x, z: est.z, yaw: est.rumo * GIRO, braco: 0, bracoEsq: 0, luz: 0, luzY: SALA.A - 0.35, luzZ: 0, forca: 2.1, chao: 0 } : visual, itens: n ? [] : itens,
         balao: balaoDeFala(CAMADAS_DOS_CORPOS[n]) });
     }
     atual = robos[0];
@@ -8523,14 +8779,14 @@
       raiz.scale.z = -1; raiz.position.z = 2 * Z_ESPELHO;
       vidro.visible = false;
       renderer.shadowMap.needsUpdate = true;
-      renderer.render(cena, voador);
+      if (casas) casas.reflexo(voador); else renderer.render(cena, voador);
       raiz.scale.z = 1; raiz.position.z = 0;
       renderer.clear(false, true, true);        // (a profundidade e as marcas da borda de destaque do reflexo)
     }
     vidro.visible = !REGRAS.semEspelho && !REGRAS.espelhoDisfarcado;
     voador.layers.enable(3);                    // 2) o mundo real por cima, com o balão da pessoa
     if (!REGRAS.semEspelho || !pouparSombras || solMudou) { renderer.shadowMap.needsUpdate = true; sombrasEm = performance.now(); }   // (na cidade, no ritmo de ambiente, as sombras já feitas servem: ver "o ritmo do desenho")
-    if (realista) { calcularSombras(voador); realista.desenhar(voador); } else renderer.render(cena, voador);
+    if (realista) { calcularSombras(voador); realista.desenhar(voador); } else if (casas) casas.desenhar(voador); else renderer.render(cena, voador);
     porPensamento();
   }
   // O balão do que a iA pretende, em cima da cabeça do robô: a última intenção, no lugar da tela em que a cabeça aparece.
@@ -8700,7 +8956,6 @@
       return;
     }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    if (e.code === 'KeyT' && e.shiftKey) { if (!e.repeat) comecar('T'); return; }   // Shift+T: o treino na quadra (T sozinho é o botão do texto)
     const botao = BOTAO_DA_TECLA[e.code];
     if (botao) {
       e.preventDefault();
@@ -8716,28 +8971,15 @@
       return;
     }
     if (e.repeat) return;
-    switch (e.code) {                           // controles da página, fora do jogo
-      case 'KeyM': comecar('M'); break;         // o desafio multiplayer
-      case 'KeyV': comecar('V'); break;         // a vila coletiva
+    switch (e.code) {                           // controles da página, fora do jogo (nenhuma tecla troca de desafio: isso é do menu dos jogos, com um clique, e do MCP)
       case 'KeyX': if (COLETIVO || quebra) apertar('SAIR'); break;   // no coletivo: o robô do teclado sai do jogo; no quebra-cabeça: desiste
       case 'KeyI':                              // modo iA: a tela congela até a próxima imagem ser pedida
         modoIA = !modoIA;
         elModo.hidden = !modoIA;
         resposta('modo iA', true, modoIA ? 'ligado: a tela congela até pedir frame' : 'desligado');
         break;
-      case 'KeyH': elAjuda.hidden = !elAjuda.hidden; arrumarPaineis(); break;
       case 'KeyG': if (GRAVACAO && GRAVACAO.noServidor) GRAVACAO.abrirLista(); break;   // as gravações, em outra aba
       case 'KeyR': reiniciar(); break;
-      case 'Digit1': case 'Numpad1': comecar(1); break;
-      case 'Digit2': case 'Numpad2': comecar(2); break;
-      case 'Digit3': case 'Numpad3': comecar(3); break;
-      case 'Digit4': case 'Numpad4': comecar(4); break;
-      case 'Digit5': case 'Numpad5': comecar(5); break;
-      case 'Digit6': case 'Numpad6': comecar(6); break;
-      case 'Digit7': case 'Numpad7': comecar(7); break;
-      case 'Digit8': case 'Numpad8': comecar(8); break;
-      case 'Digit9': case 'Numpad9': comecar(9); break;
-      case 'Digit0': case 'Numpad0': comecar(10); break;   // (o 0 é o desafio 10)
       // nas missões (desafio 9): a vírgula e o ponto recomeçam na missão anterior e na seguinte; o - e o +, um nível abaixo e um acima
       case 'Comma': if (espaco) espaco.trocarEtapa(-1); else if (campanha) trocarMissao(-1, 0); break;   // (no desafio 10: a etapa anterior e a seguinte)
       case 'Period': if (espaco) espaco.trocarEtapa(1); else if (campanha) trocarMissao(1, 0); break;
@@ -8784,11 +9026,8 @@
   // Nas salas, os programas da placa de vídeo são pedidos todos de uma vez, antes do primeiro desenho: ela os monta enquanto a
   // página termina de se arrumar, e o primeiro desenho sai mais cedo (medido: uns 70 ms). Na cidade não compensa: são milhares
   // de peças para percorrer, e isso custa mais do que se ganha.
-  if (!REGRAS.vila && !realista) try { renderer.compile(cena, camera); } catch (e) { }   // (o visual realista faz isso quando as imagens dele chegam: ver o fim de zumbis.js)
-  if (quebra) {                                 // no quebra-cabeça: as contas no campo de quem assiste, desde o começo; e, se a lista de teclas está solta por cima da imagem, ela começa guardada (o H a mostra), porque a parede toma a imagem inteira
-    desenharQuer();
-    if (elAjuda.classList.contains('solta')) elAjuda.hidden = true;
-  }
+  if (!REGRAS.vila && !realista && !casas) try { renderer.compile(cena, camera); } catch (e) { }   // (o visual realista faz isso quando as imagens dele chegam: ver o fim de zumbis.js)
+  if (quebra) desenharQuer();                   // no quebra-cabeça: as contas no campo de quem assiste, desde o começo
   if (espaco) desenharQuer();                   // no espaço: a etapa e a tarefa da vez no campo de quem assiste, desde o começo
   if (campanha) {                               // nas missões: as contas no campo de quem assiste, desde o começo; e o recorde desta missão — o nível mais alto em que uma iA com nome a cumpriu
     desenharQuer();
@@ -8818,7 +9057,7 @@
   // que se veio deixa a gravação já lida (ver gravacao.js), e esta chega ao ponto pedido aqui
   // mesmo, antes do primeiro desenho. Quem abre a gravação pela lista a busca no servidor.
   if (ASSISTINDO) {
-    elAjuda.hidden = true;
+    elAjuda.hidden = true;                      // (numa gravação as teclas do jogo não valem: a lista delas sai do menu)
     const tocarGravacao = gravada => {
       const nome = semControle(gravada.resumo.nome, LETRAS_DO_NOME), modelo = semControle(gravada.resumo.modelo, 24), fita = { eventos: gravada.eventos, i: 0 };
       const assar = Array.isArray(gravada.resumo.assar) ? gravada.resumo.assar.map(Number) : [];
@@ -8832,6 +9071,7 @@
         prepararCampanha(g.m, g.nivel);
         limiteDaConta = () => fita.i < fita.eventos.length ? Number(fita.eventos[fita.i].t) || 0 : campanha.andar ? Infinity : horaDoTique(campanha.k);   // (depois do último acontecimento — a partida que ficou sem terminar — o robô acaba a caminhada em que estava, e a conta para ali)
       }
+      if (!(Number(gravada.resumo.versao) >= 20)) { semCaixas = true; for (const c of vila.caixas) c.corpo.grupo.visible = false; }   // ...as lojas, que não tinham ninguém no caixa: era entrar e pegar...
       if (!(Number(gravada.resumo.versao) >= 17)) chaoSempreAlvo = true;                                                // ...o chão, que nas salas era sempre um alvo para quem tinha algo na mão...
       if (!(Number(gravada.resumo.versao) >= 18)) semPassoDeLadoNasSalas = true;                                        // ...o Q e o E, que nas salas dos desafios 1 a 3 não andavam de lado...
       if (!(Number(gravada.resumo.versao) >= 16)) meiaVoltaNasSalas = true;                                             // ...o S, que nas salas dos desafios 1 a 3 dava meia-volta antes do passo...

@@ -97,7 +97,11 @@
   }
   // Aperta o botão pedido. Na quadra, apertar devolve uma promessa (a rodada); nos outros
   // desafios, o botão termina na hora. Só o botão do frame devolve uma imagem.
+  // (o visual realista leva alguns segundos para ficar pronto: um botão que chega antes disso espera por ele, e assim a primeira
+  // imagem que a iA pede já sai completa. O servidor dá 45 segundos a um comando que a página já recebeu.)
+  const arte = window.zumbisProntos || window.casasProntas;
   async function executar(c) {
+    if (arte && arte.espera && !arte.ok) await Promise.race([arte.espera, pausa(35000)]);
     let saida;
     try { saida = await jogo.apertar(c.args[0], c.args[1] || '', c.quem, c.args[2] || '', c.args[3] || '', c.args[4] || ''); } catch (e) { }   // [botão, texto, nome, modelo, intenção]
     await concluir(c.id, c.quem, typeof saida === 'string' ? bytesDoPng(saida) : null, saida);
@@ -110,8 +114,6 @@
   }
 
   (async function ciclo() {
-    // (nos zumbis, as imagens do visual realista ainda estão sendo lidas: a primeira que a iA pedir já sai completa)
-    if (window.zumbisProntos && window.zumbisProntos.espera) await Promise.race([window.zumbisProntos.espera, pausa(6000)]);
     const perdeu = () => avisar('Esta aba saiu do jogo: uma aba mais nova assumiu.\nA iA está jogando lá. Recarregue (F5) para trazer o jogo para cá.', true);
     // (403: esta aba não tem a credencial que o servidor dá ao navegador que ele abre — por exemplo, a página veio da memória do navegador)
     const semPermissao = () => avisar('Esta aba não tem a permissão do servidor do jogo.\nUse a aba que o servidor abriu, ou feche o servidor e ligue de novo.', true);

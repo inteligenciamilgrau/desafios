@@ -41,6 +41,9 @@
   // No navegador que não sabe fazer a transição, fica o jeito antigo: a página velha guarda uma
   // foto do que estava mostrando, e a nova a põe por cima do canvas até o jogo chegar ao ponto
   // pedido. (Tudo isso fica só nesta aba, e só até ser usado.)
+  // O visual realista (casas.js, zumbis.js) também usa a foto, em qualquer navegador: a página
+  // nova fica pronta antes da arte, que ainda leva um tempo na placa de vídeo.
+  const arte = () => window.casasProntas || window.zumbisProntos || null;
   const TROCA_SUAVE = 'CSSViewTransitionRule' in window;
   const CHAVE_DA_FITA = 'gravacao.fita';
   function deixar(gravada) {
@@ -73,7 +76,7 @@
       Object.assign(foto.style, { position: 'fixed', left: r[0], top: r[1], width: r[2], height: r[3], pointerEvents: 'none' });
       foto.src = guardada;
       tela.after(foto);                         // logo depois do canvas: por cima dele e por baixo dos painéis da página
-      setTimeout(tirarFoto, 6000);              // (se a gravação não carregar, a foto não fica ali para sempre)
+      setTimeout(() => { if (!arte() || arte().ok) tirarFoto(); else setTimeout(tirarFoto, 24000); }, 6000);   // (se a gravação não carregar, a foto não fica ali para sempre)
     }
   } catch (e) { }
   function tirarFoto() {
@@ -237,7 +240,7 @@
       q.set('em', String(voltando)); q.set('ritmo', String(ritmo));
       q.set('parado', tocando ? '0' : '1');     // (a página nova continua como esta estava: tocando ou em pausa)
       deixar(gravada);                          // a página nova não precisa buscar a gravação de novo
-      if (!TROCA_SUAVE) guardarFoto();          // (no navegador sem a transição de página: a foto, por cima da tela preta)
+      if (!TROCA_SUAVE || arte()) guardarFoto();   // (no navegador sem a transição de página, e com o visual realista: a foto, por cima da tela preta)
       location.search = q.toString();
     }
     // Vai para o ponto em que `p` passos já aconteceram (0 = o começo).
@@ -336,7 +339,8 @@
     // a página foi recarregada para voltar a um ponto da gravação (ver ir)
     const em = Number(ENDERECO.get('em'));
     if (Number.isFinite(em) && em > 0) ir(em); else mostrar();
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(tirarFoto)));   // o jogo já desenhou o ponto pedido: a foto da página anterior sai
+    Promise.resolve(arte() && !arte().ok ? arte().espera : null).catch(() => { }).then(() =>      // (a arte do visual realista ainda pode estar chegando)
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(tirarFoto))));   // o jogo já desenhou o ponto pedido: a foto da página anterior sai
     return { passo, soltar, ir, alternar, mudarRitmo, posicao, acabou, total, painel, get tocando() { return tocando; }, get ritmo() { return ritmo; } };
   }
 

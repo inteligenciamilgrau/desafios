@@ -3125,7 +3125,7 @@
   const elAjuda = document.getElementById('ajuda'), elMensagem = document.getElementById('mensagem');
   const elLog = document.getElementById('log'), elStatus = document.getElementById('status');
   const elCaixa = document.getElementById('caixa'), elEntrada = document.getElementById('entrada');
-  elAjuda.textContent = 'J1:  W A S D  Q E  Espaço  L X T\nJ2:  ↑ ← ↓ →  , .  Enter   O / P\n1 2 3 4 5 6 M Shift+T   R H J C V B N G';
+  elAjuda.textContent = 'J1:  W A S D  Q E  Espaço  L X T\nJ2:  ↑ ← ↓ →  , .  Enter   O / P\nR H J C V B N G Esc';
   if (ASSISTINDO) elAjuda.hidden = true;         // numa gravação essas teclas não valem (as de quem assiste estão no painel dela)
   elMensagem.textContent = MENSAGEM;
 
@@ -3163,10 +3163,10 @@
     }
     if (!historico.length) celula(valendo() ? 'as jogadas de cada rodada aparecem aqui' : 'aguardando os jogadores', { gridColumn: '1 / -1', color: '#9fb0ba' });
   }
-  // As vistas da câmera: uma lista de botões, à direita. Clicar escolhe; a tecla C passa para a próxima.
+  // As vistas da câmera: uma lista de botões, no menu da página. Clicar escolhe; a tecla C passa para a próxima.
   const elCameras = document.createElement('div');
   elCameras.className = 'painel';
-  Object.assign(elCameras.style, { right: '14px', pointerEvents: 'auto', whiteSpace: 'normal', fontSize: '12px', lineHeight: '1.5', padding: '6px 8px', maxWidth: '215px' });
+  Object.assign(elCameras.style, { whiteSpace: 'normal', fontSize: '12.5px', lineHeight: '1.6', marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid rgba(255,255,255,0.13)' });
   const botoesDeVista = VISTAS.map((v, i) => {
     const b = document.createElement('div');
     b.textContent = v.nome;
@@ -3179,7 +3179,8 @@
   dica.textContent = 'C troca · arrastar gira · roda aproxima · botão direito desloca · 2 cliques volta';
   Object.assign(dica.style, { color: '#9fb0ba', fontSize: '11px', lineHeight: '1.3', padding: '4px 6px 0', borderTop: '1px solid rgba(255,255,255,0.15)', marginTop: '4px' });
   elCameras.appendChild(dica);
-  document.body.appendChild(elCameras);
+  const elGaveta = document.getElementById('gaveta');
+  elGaveta.prepend(elCameras);                   // (no menu da página, com as teclas, os jogos e os replays: ver index.html)
   function marcarVista() {                       // acende o botão da vista em uso (nenhum, se a câmera foi solta com o mouse)
     botoesDeVista.forEach((b, i) => {
       const acesa = i === cam.vista && !cam.livre;
@@ -3188,13 +3189,12 @@
     });
   }
   // Onde fica cada painel. As vistas dos jogadores, embaixo, têm um tamanho que depende da
-  // largura da janela: a lista de teclas fica logo acima da do jogador 1, as câmeras acima da
-  // do jogador 2, e o registro e a instrução ocupam o que sobra no meio e embaixo.
+  // largura da janela: o menu da página abre logo acima da do jogador 2 (os botões dele ficam
+  // embaixo dela), e o registro e a instrução ocupam o que sobra no meio e embaixo.
   function arrumarPaineis() {
     const l = Math.round(Math.min(window.innerWidth * 0.27, 420)), acima = `${Math.round(56 + l * FRAME.a / FRAME.l + 16)}px`;
-    Object.assign(elAjuda.style, { top: 'auto', left: '14px', bottom: acima });
-    if (fita.toca) Object.assign(fita.toca.painel.style, { top: 'auto', left: '14px', bottom: acima });   // assistindo a uma gravação: o painel dela, no lugar das teclas
-    elCameras.style.bottom = acima;
+    Object.assign(elGaveta.style, { bottom: acima, maxHeight: `calc(100vh - ${acima} - 14px)` });
+    if (fita.toca) Object.assign(fita.toca.painel.style, { top: 'auto', left: '14px', bottom: acima });   // assistindo a uma gravação: o painel dela, acima da vista do jogador 1
     elRegistro.style.width = `${Math.max(240, Math.min(760, window.innerWidth - 2 * (14 + l) - 24))}px`;
     Object.assign(elMensagem.style, { maxWidth: `${l - 20}px`, whiteSpace: 'normal', fontSize: '12px', lineHeight: '1.3', padding: '6px 10px', bottom: '8px' });
     desenharRegistro();
@@ -3232,7 +3232,6 @@
       }
       return;
     }
-    if (e.code === 'KeyT' && e.shiftKey) { if (!e.repeat) comecar('T'); return; }   // Shift+T: o treino (T sozinho é o botão do texto)
     const tecla = TECLAS[e.code];
     if (tecla) {
       e.preventDefault();
@@ -3244,8 +3243,7 @@
       return;
     }
     if (e.repeat) return;
-    switch (e.code) {                            // controles da página, fora do jogo
-      case 'KeyH': elAjuda.hidden = !elAjuda.hidden; break;
+    switch (e.code) {                            // controles da página, fora do jogo (nenhuma tecla troca de desafio: isso é do menu dos jogos, com um clique, e do MCP)
       case 'KeyJ': elRegistro.hidden = !elRegistro.hidden; break;
       case 'KeyC': escolherVista((cam.vista + 1) % VISTAS.length); break;
       case 'KeyV': alternarSom('musica'); break;
@@ -3253,13 +3251,6 @@
       case 'KeyN': alternarSom('narracao'); break;
       case 'KeyR': novaPartida(); break;
       case 'KeyG': if (GRAVACAO && GRAVACAO.noServidor) GRAVACAO.abrirLista(); break;   // as gravações, em outra aba
-      case 'KeyM': comecar('M'); break;
-      case 'Digit1': case 'Numpad1': comecar(1); break;
-      case 'Digit2': case 'Numpad2': comecar(2); break;
-      case 'Digit3': case 'Numpad3': comecar(3); break;
-      case 'Digit4': case 'Numpad4': comecar(4); break;
-      case 'Digit5': case 'Numpad5': comecar(5); break;
-      case 'Digit6': case 'Numpad6': comecar(6); break;
     }
   });
 
@@ -3530,17 +3521,6 @@
   } catch (e) { }
   escreverCartazes();
   escreverPlaca();
-  // As gravações: o atalho da página (index.html) ficaria por cima do placar; aqui ele vai no painel das câmeras.
-  const elAtalho = document.getElementById('replays');
-  if (elAtalho) elAtalho.hidden = true;
-  if (GRAVACAO && GRAVACAO.noServidor && !ASSISTINDO) {
-    const el = document.createElement('div');
-    el.textContent = '▶ replays · G';
-    el.title = 'as partidas gravadas, em outra aba';
-    Object.assign(el.style, { position: 'absolute', top: '6px', right: '10px', cursor: 'pointer', color: '#7dffb0' });   // na linha da primeira vista, à direita: não deixa o painel mais alto
-    el.addEventListener('click', () => GRAVACAO.abrirLista());
-    elCameras.appendChild(el);
-  }
   if (ASSISTINDO) GRAVACAO.carregar(GRAVACAO.assistindo).then(assistir).catch(() => GRAVACAO.avisar('Não achei essa gravação.'));
   if (entrada && conexao(entrada.quem)) {
     const espera = Promise.resolve(comecar(entrada.papel === 'C' ? 'C' : MODO, entrada.quem, null, entrada.nome, entrada.modelo));

@@ -85,49 +85,58 @@ Antes de começar, o jogo pede à iA um nome de guerra e o modelo dela, e daí e
 ### 5. Assista
 
 - **Na aba do jogo**, o robô se mexe a cada botão que a iA aperta. Nos Desafios 1 a 9, no canto de baixo, à direita, aparecem **quem está jogando** (o nome de guerra e o modelo) e **o que o robô pretende**: a iA tem de dizer, junto com cada botão, o que quer com ele (veja [Quem joga e a intenção de cada botão](#quem-joga-e-a-intenção-de-cada-botão)). Se preferir a imagem sem nada por cima, com tudo isso num menu ao lado, aperte `B` (veja [Tela cheia ou menu ao lado](#tela-cheia-ou-menu-ao-lado)).
-- **De fora, voando**, nos Desafios 1 a 9: a tecla `C` (ou o botão **visão da iA / voador**, no canto de baixo, à direita) troca a visão da página entre o que o robô vê e uma câmera solta, com que você passeia invisível pelo cenário (veja [As visões de quem assiste](#as-visões-de-quem-assiste)). Nos replays há mais uma, **por trás** do robô.
+- **De fora, voando**, nos Desafios 1 a 9: a tecla `C` (ou os botões **visão da iA / voador**, no menu da página) troca a visão da página entre o que o robô vê e uma câmera solta, com que você passeia invisível pelo cenário (veja [As visões de quem assiste](#as-visões-de-quem-assiste)). Nos replays há mais uma, **por trás** do robô.
 - **Na janela do servidor**, aparece cada botão apertado (com a intenção), a hora, e a linha `a iA venceu o jogo` quando ela termina.
 - **Depois, com calma**, na aba de replays: toda partida é gravada, e dá para assistir a ela sem as esperas (veja [Replays](#replays-assistir-a-uma-partida-depois)).
 - **Para ver o que cada botão fez de verdade**, acrescente `?depurar` ao endereço da página do jogo. Aparece um painel com o estado do jogo. Não deixe a iA ver essa tela.
 
 ### 6. Repita
 
-Para outra rodada, a iA chama a ferramenta `comecar` com o número do desafio. Na página, `R` recomeça o desafio atual e as teclas `1` a `8`, `V`, `M` e `Shift+T` trocam de desafio; o `Esc` abre o menu com todos os jogos (veja [O menu dos jogos](#o-menu-dos-jogos)).
+Para outra rodada, a iA chama a ferramenta `comecar` com o número do desafio. Na página, `R` recomeça o desafio atual, e o `Esc` abre a lista com todos os jogos: um clique começa o escolhido (veja [O menu dos jogos](#o-menu-dos-jogos)). Nenhuma tecla troca de desafio: ele só muda pelo MCP ou por esse clique.
+
+## O menu da página e as regras
+
+Embaixo, à direita, ficam só dois botões, para a imagem do jogo aparecer limpa:
+
+- **☰ Menu** (ou a tecla `H`) abre e fecha o menu da página: o som e os volumes, a visão de quem assiste, o arranjo da tela, a lista dos jogos, os replays e as teclas. Na quadra do Galinha Pong é nele que ficam também as câmeras. Ele começa fechado; um clique na imagem do jogo o fecha, e o navegador lembra como você o deixou.
+- **Regras** mostra **o texto que a iA recebe pelo MCP quando começa este jogo**, palavra por palavra, repartido em parágrafos. Quem o monta é a mesma função do servidor que responde à iA, então os dois são sempre iguais: vale para cada desafio, cada missão, cada etapa e cada nível. No pé aparece a lista de botões, que é o que a iA já conhece antes de começar. Fecha com o `Esc`, com o botão **fechar** ou com um clique fora. Só funciona com o servidor ligado: na página aberta direto do arquivo, um aviso diz isso.
+
+O aviso **MCP ligado nesta aba** aparece com o menu aberto. Quando há um problema com o servidor, o aviso vermelho aparece sozinho, mesmo com o menu fechado.
 
 ## O menu dos jogos
 
-A página aberta sem dizer o jogo (o endereço sem `?desafio=`, que é como o servidor a abre) mostra o **menu dos jogos**: os dez desafios (o 10, com as três etapas dele), a vila coletiva, o Galinha Pong e o treino, cada um com a tecla, o nome e uma linha para lembrar o que é.
+A página aberta sem dizer o jogo (o endereço sem `?desafio=`, que é como o servidor a abre) mostra o **menu dos jogos**: os dez desafios (o 10, com as três etapas dele), a vila coletiva, o Galinha Pong e o treino, cada um com o nome e uma linha para lembrar o que é.
 
-- Um clique num jogo, ou a tecla dele, começa esse jogo.
-- O `Esc` fecha o menu e o abre de novo, em qualquer jogo (na quadra também). Nos desafios há ainda a pílula **☰ jogos**, junto das outras.
+- **Um clique** num jogo começa esse jogo. O desafio só muda assim ou pelo MCP, quando uma iA chama `comecar`: as teclas não trocam de jogo, nem com o menu aberto nem com ele fechado.
+- O `Esc` fecha o menu e o abre de novo, em qualquer jogo (na quadra também). O botão **☰ jogos**, no menu da página, faz o mesmo.
 - Com o menu aberto, as teclas não chegam ao jogo que está atrás.
 - O menu é da página: nunca aparece na imagem que a iA recebe. Quando uma iA aperta um botão, ele sai da frente sozinho; e quando ela chama `comecar`, a página já abre direto no jogo pedido.
 
 ## Tela cheia ou menu ao lado
 
-Nos Desafios 1 a 9 e na vila coletiva a página tem dois arranjos. Troca-se pela tecla `B` ou pela pílula **tela cheia / menu ao lado**; vale ao vivo e nos replays, e a escolha fica guardada no navegador.
+Nos Desafios 1 a 9 e na vila coletiva a página tem dois arranjos. Troca-se pela tecla `B` ou, no [menu da página](#o-menu-da-página-e-as-regras), pelos botões **tela cheia / menu ao lado**; vale ao vivo e nos replays, e a escolha fica guardada no navegador.
 
 **Tela cheia** (é como a página abre):
 
 - A imagem do jogo enche a janela, e os painéis de quem assiste ficam por cima dela, transparentes, nos cantos.
-- O campo de **quem está jogando e do que pretende** fica no canto de baixo, à direita, em cima das pílulas do som, da visão e dos replays. Mostra as quatro últimas intenções, a mais nova embaixo e acesa, e guarda a partida inteira: a lista rola. Com a roda do mouse em cima dela (ou pela barra) dá para voltar às mensagens antigas e entender o que a iA pensou. Enquanto você lê as antigas, a lista fica onde você a deixou, mesmo que cheguem intenções novas; o botão "a mais nova", que aparece no canto dela, leva de volta ao fim.
+- O campo de **quem está jogando e do que pretende** fica no canto de baixo, à direita, em cima dos botões **Regras** e **☰ Menu** (e, com o menu aberto, em cima dele). Mostra as quatro últimas intenções, a mais nova embaixo e acesa, e guarda a partida inteira: a lista rola. Com a roda do mouse em cima dela (ou pela barra) dá para voltar às mensagens antigas e entender o que a iA pensou. Enquanto você lê as antigas, a lista fica onde você a deixou, mesmo que cheguem intenções novas; o botão "a mais nova", que aparece no canto dela, leva de volta ao fim.
 - Numa janela larga a imagem mostra mais para os lados do que a iA vê: a imagem dela é sempre de 16 por 9.
 - No Desafio 7 esse campo fica embaixo, no meio (à direita está a bandeja das peças).
 
 **Menu ao lado:**
 
 - A imagem tem o formato da que a iA recebe e mostra o mesmo desenho: você vê o que ela vê, nem mais para os lados, nem menos. Nada da página fica por cima dela.
-- Tudo o que é de quem assiste vai para um menu à esquerda da imagem: os controles da gravação (nos replays), quem está jogando e o que pretende, o que o jogo disse, a lista de teclas e as pílulas.
+- Tudo o que é de quem assiste vai para um menu à esquerda da imagem: os controles da gravação (nos replays), quem está jogando e o que pretende, o que o jogo disse, os botões **Regras** e **☰ Menu** e, com ele aberto, o menu da página.
 - O campo das intenções mostra as que couberem no lugar que ele tem, a mais nova embaixo, e rola do mesmo jeito para as de antes.
-- O menu tem três seções, e cada uma tem uma barra que a minimiza e a expande com um clique (a seta da barra aponta para baixo quando a seção está aberta, e para o lado quando está minimizada): **o que pretende**, **o jogo disse · teclas** e **config** (as pílulas do som, da visão, do arranjo, do MCP, dos replays e dos jogos). Com as duas de baixo minimizadas, o campo das intenções toma a coluna inteira. A escolha fica guardada no navegador. O aviso vermelho do MCP aparece mesmo com a config minimizada.
-- Numa janela mais quadrada, em que a coluna deixaria a imagem pequena demais, o menu vira uma faixa embaixo da imagem. Aí a lista de teclas não cabe nele e fica num canto da imagem (o `H` a guarda), e as barras das seções não aparecem: tudo fica à vista.
+- O campo das intenções tem uma barra, **o que pretende**, que o minimiza e o expande com um clique. Com o menu da página fechado, ele toma o resto da coluna. As duas escolhas ficam guardadas no navegador.
+- Numa janela mais quadrada, em que a coluna deixaria a imagem pequena demais, ela vira uma faixa embaixo da imagem, e o menu da página abre por cima de um canto da imagem.
 - No modo voador, na visão por trás do robô e na tela dividida da vila coletiva o desenho toma todo o espaço ao lado do menu.
 
 Para abrir a página já num dos dois, acrescente `?painel=cheia` ou `?painel=lado` ao endereço.
 
 ## As visões de quem assiste
 
-Nos Desafios 1 a 9 a página mostra uma de duas visões. Troca-se pela tecla `C` ou pelo botão **visão da iA / voador**, no canto de baixo, à direita; vale ao vivo e nos replays. Nos replays desses desafios há uma terceira, **por trás**, entre as duas.
+Nos Desafios 1 a 9 a página mostra uma de duas visões. Troca-se pela tecla `C` ou, no [menu da página](#o-menu-da-página-e-as-regras), pelos botões **visão da iA / voador**; vale ao vivo e nos replays. Nos replays desses desafios há uma terceira, **por trás**, entre as duas.
 
 - **Visão da iA:** o que o robô está vendo, com tudo o que é desenhado na imagem dela (o inventário, os números dos alvos, o indicador). É a visão em que a página abre.
 - **Voador:** uma câmera solta, só sua. Você voa por onde quiser, atravessa as paredes e vê o robô por fora, de corpo inteiro. Em cima da cabeça dele vai um balão com **o que a iA disse que pretende** com o último botão. O que a pessoa diz também aparece no balão dela.
@@ -159,24 +168,36 @@ A visão escolhida e o lugar da câmera ficam guardados na aba, então continuam
 
 O mouse preso é coisa do navegador (ele mostra um aviso de que o `Esc` solta). Com o mouse preso não dá para clicar nos botões da página: a tecla `C` troca de visão e também solta o mouse. Logo depois de um `Esc` o navegador recusa prender de novo por um instante; o clique seguinte prende. Se o navegador não prender, arrastar o mouse com o botão apertado vira a câmera do mesmo jeito.
 
+## O visual realista
+
+Os Desafios 1 a 6, 8 e 9 e a vila coletiva têm um visual realista. Nas salas e na cidade (1 a 6 e a vila coletiva), isso quer dizer: madeira, mármore, tecido e reboco com relevo, a luz do próprio cômodo rebatendo nas coisas, pessoas de corpo inteiro, árvores e cercas de folhas, o céu fotografado de cada hora do dia, a chuva que molha o asfalto, e **a mão mecânica do robô**, com dedos que se fecham em volta do que ele pega: no Desafio 8 é ela que segura a pistola, e aqui, o presente, os ovos, o pão ou o copo. Ela aparece na imagem da iA, no espelho e para quem assiste.
+
+- **É só o desenho.** As regras, as medidas, os textos, os números dos alvos, a borda azul de destaque e o que cada botão faz são os mesmos. As gravações de antes continuam tocando, agora com o visual novo.
+- **O desenho antigo** continua disponível: acrescente `&visual=simples` ao endereço da página (ou `?visual=simples`, se não houver outro `?`). Ele é mais leve, e é também o que aparece se os arquivos da arte não estiverem na pasta.
+- **A primeira abertura demora mais:** a cidade leva de sete a dez segundos para aparecer, porque a placa de vídeo prepara os materiais; enquanto isso, a tela diz “preparando o cenário…”. A iA não vê a imagem pela metade: a página só atende o primeiro botão com tudo no lugar.
+- **Num computador fraco** a imagem de quem assiste diminui sozinha, até o desenho caber no tempo. A imagem que a iA recebe tem sempre o mesmo tamanho e a mesma qualidade.
+- **Na vila coletiva**, cada robô tem os detalhes e as juntas na sua cor, e a tela dividida mostra o visual realista em todos os quadros. Com vários robôs ela é desenhada menos vezes por segundo do que com um só, para o computador dar conta.
+- **Ficaram como eram** o Desafio 7 (o quebra-cabeça), o Desafio 10 (a missão à Lua) e o Galinha Pong.
+- **De onde veio a arte.** As texturas, os céus e alguns modelos (a caixa registradora, o violão, as frutas, o vaso) são da Poly Haven, de domínio público (CC0); as pessoas foram montadas com o MakeHuman (CC0); os quadros, os tapetes, o mármore, a grama, os livros, as folhas, os pães, as peles e o pelo do cachorro foram gerados por iA. O resto (os móveis, os telhados, o carro, as árvores, a mão do robô, os objetos de pegar) é desenhado pelo próprio código.
+
 ## Replays: assistir a uma partida depois
 
 Ao vivo o jogo é lento: cada iA leva vários segundos para decidir um botão. Por isso toda partida é gravada sozinha, e dá para assistir a ela depois, sem as esperas.
 
-- **Abrir:** na página do jogo, a tecla `G` ou o atalho **▶ replays** (nos desafios, no canto de baixo, à direita; na quadra, no painel das câmeras). Abre **outra aba**, com a lista das gravações, separadas por desafio. O endereço é o da página do jogo com `replays.html` no fim.
+- **Abrir:** na página do jogo, a tecla `G` ou o atalho **▶ replays**, no menu da página. Abre **outra aba**, com a lista das gravações, separadas por desafio. O endereço é o da página do jogo com `replays.html` no fim.
 - **Não interfere no jogo:** a aba de replays não se liga ao servidor MCP. A partida que estiver sendo jogada continua na aba dela, e a gravação dela aparece na lista (do ponto em que estava quando a lista foi aberta).
 - **Pódio, em dois lugares:** cada desafio de 1 a 10 tem o seu pódio (no 7, um para cada tamanho do quebra-cabeça; no 9, um para cada missão; no 10, um para cada etapa), com o 1º, o 2º e o 3º lugar entre as iAs que venceram. Ele aparece no **pódio geral**, no alto da página, com os de todos os desafios juntos — para ver quais são as melhores iAs —, e também **no alto do grupo do seu desafio**, antes das gravações dele — para quem só quer saber daquele desafio. Ganha quem venceu com **menos movimentos** (os botões apertados até a vitória, sem contar os pedidos de imagem); no empate, quem levou **menos tempo** (contado desde que o desafio começou). Cada iA — o nome de guerra com o modelo — entra uma vez só, com a melhor partida dela, e um clique num degrau abre essa partida. Partidas do teclado, sem nome, não entram. No Desafio 7 a ordem é a da pontuação. No Desafio 8 não há vitória: o pódio é o do recorde — quem derrubou mais zumbis e, no empate, quem deu menos tiros. Só entram as partidas com as regras de agora (versão 15 em diante): as de antes — com zumbis mais lentos, balas sem fim e sem o mapa, ou com o robô que virava na hora — continuam na lista, marcadas como "regras antigas". No Desafio 9 cada missão tem o seu pódio: ganha quem a cumpriu no **nível mais alto** e, no empate, em menos tempo. A vila coletiva e o Galinha Pong não têm pódio. (As gravações de antes do pódio não guardavam as contas da hora da vitória: entram com as da partida inteira, que podem ter um ou outro botão apertado depois dela.)
 - **Um grupo por desafio:** embaixo do pódio geral, as gravações vêm separadas por desafio (os Desafios 1 a 10, a vila coletiva, o Galinha Pong e o treino dele), cada grupo com a conta das gravações, o pódio dele no alto (se alguém já venceu) e, depois, as gravações, da mais nova para a mais antiga. Um clique no título do grupo o recolhe ou o expande, como no pódio, e o atalho **recolher todos / expandir todos**, em cima do primeiro grupo, faz isso com todos de uma vez. O navegador guarda quais grupos ficaram recolhidos.
-- **Assistir:** clique numa gravação. Ela abre **em pausa**: o `Espaço`, ou o botão **▶ tocar**, faz a partida andar. O próprio jogo a refaz: na quadra, com tudo o que a transmissão tem (as etiquetas, as câmeras, a torcida, o comentarista, a reprise de cada ponto); nos Desafios 1 a 9, com o campo de quem jogou (nome e modelo) e do que o robô pretende, e com a visão **por trás** do robô, que o acompanha pensando alto (a tecla `C` ou a pílula das visões: veja [As visões de quem assiste](#as-visões-de-quem-assiste)). A lista também diz, de cada gravação, qual iA jogou. As esperas encolhem: entre uma rodada e outra passa no máximo 1,8 segundo, e o jogo dá o tempo de ler cada fala e cada intenção.
+- **Assistir:** clique numa gravação. Ela abre **em pausa**: o `Espaço`, ou o botão **▶ tocar**, faz a partida andar. O próprio jogo a refaz: na quadra, com tudo o que a transmissão tem (as etiquetas, as câmeras, a torcida, o comentarista, a reprise de cada ponto); nos Desafios 1 a 9, com o campo de quem jogou (nome e modelo) e do que o robô pretende, e com a visão **por trás** do robô, que o acompanha pensando alto (a tecla `C` ou os botões das visões: veja [As visões de quem assiste](#as-visões-de-quem-assiste)). A lista também diz, de cada gravação, qual iA jogou. As esperas encolhem: entre uma rodada e outra passa no máximo 1,8 segundo, e o jogo dá o tempo de ler cada fala e cada intenção.
 - **Controles:** o painel da gravação tem pausar, voltar ao começo, ir para a rodada anterior ou para a seguinte, uma régua para ir a qualquer ponto e quatro velocidades (0,5×, 1×, 2× e 4×). No teclado: `Espaço` pausa e continua, `←` e `→` andam de rodada em rodada (de botão em botão, nos Desafios 1 a 9), `↑` e `↓` mudam a velocidade e `Home` volta ao começo. Na quadra, as câmeras e o som funcionam como ao vivo.
 - **Botão e imagem, uma parada cada (Desafios 1 a 9):** o pedido de imagem (o botão `F`) também é uma parada de quem anda de botão em botão. E, tocando, o replay dá o tempo de ler a intenção de um botão antes de passar para o seguinte, mesmo que a iA tenha apertado o botão e pedido a imagem em seguida: há uma pausa no botão e outra na imagem.
-- **Voltar (Desafios 1 a 9):** o jogo não sabe desfazer um botão, então para voltar a página é montada de novo já no ponto pedido. A página que estava na tela fica à vista (o painel diz "voltando…") até a nova estar pronta, e a troca é de uma vez, sem tela preta. Leva uma fração de segundo nas salas e cerca de um segundo na cidade.
+- **Voltar (Desafios 1 a 9):** o jogo não sabe desfazer um botão, então para voltar a página é montada de novo já no ponto pedido. A página que estava na tela fica à vista (o painel diz "voltando…") até a nova estar pronta, e a troca é de uma vez, sem tela preta. Com o [visual realista](#o-visual-realista) isso leva cerca de um segundo nas salas e uns cinco na cidade, porque a placa de vídeo prepara os materiais de novo; com `&visual=simples`, uma fração de segundo nas salas e cerca de um segundo na cidade.
 - **O que é uma gravação:** na quadra, cada partida (do apito do juiz até o fim, ou até alguém recomeçar); nos Desafios 1 a 9, cada vez que o desafio começa. Partida em que ninguém jogou não é gravada.
 - **Onde ficam:** em `%LOCALAPPDATA%\espelho-jogo\partidas`, fora da pasta do projeto, um arquivo de texto pequeno por partida (uma linha por rodada). Ficam as 300 mais novas. Para apagar uma, use o **apagar** da lista. Só há gravação com o servidor ligado: a página aberta direto do arquivo não grava.
 
 O relógio de cada jogador, no replay da quadra, mostra o tempo que ele levou ao vivo; a lista mostra quanto a partida durou de verdade.
 
-As gravações dos desafios guardam a versão das regras com que foram jogadas (`versao`). Numa gravação anterior à versão 17, nas salas dos Desafios 1 a 3, "soltar no chão" era sempre um alvo para quem tinha algo na mão, mesmo sem lugar para soltar. Uma gravação anterior à ordem dos alvos pelo centro da imagem é assistida com a ordem antiga (o objeto mais próximo primeiro), e uma anterior às portas que fecham (versão 3) é assistida com as portas que ficavam abertas para sempre, para o replay continuar igual à partida. Do mesmo jeito, numa gravação anterior ao violeiro (versão 4) o canto dele na praça está livre, e numa anterior ao carro dirigível (versão 5) o carro não é um alvo; numa anterior à versão 6, o `S` na cidade ainda dá meia-volta antes do passo; e numa gravação da vila coletiva anterior à versão 7 qualquer robô atendia qualquer casa. Numa anterior à versão 8 o carro é dirigido à mão (`W`, `S`, `A`, `D`), e a missão da vila tinha um prazo fixo de 8 minutos. Numa anterior à versão 9 o carro não para para ninguém, não há pontos de chamá-lo, e cada casa da vila só tem o pedido dela. Numa anterior à versão 10 o que estava dentro de um móvel aberto era alvo mesmo tapado pela porta dele. E uma gravação anterior à mudança da poltrona do quarto da casa amarela (versão 11) é assistida com a poltrona e o começo do robô onde ficavam. Numa anterior à versão 12 os móveis barram o robô com os cantos vivos (como retângulos), e o passo que não cabe inteiro não sai. Numa anterior à versão 13 o robô do quebra-cabeça anda e vira. Numa anterior à versão 14 os zumbis são os de antes (o primeiro leva 2 minutos e meio, cada um 6% menos, até 6 segundos), as balas não acabam, o `L` não faz nada e a imagem não tem o mapa nem as balas. Numa anterior à versão 15 o robô dos zumbis vira na hora. Numa anterior à versão 16 o `S`, nas salas dos Desafios 1 a 3, dá meia-volta antes do passo (hoje ele recua sem virar, como na cidade).
+As gravações dos desafios guardam a versão das regras com que foram jogadas (`versao`). Numa gravação anterior à versão 17, nas salas dos Desafios 1 a 3, "soltar no chão" era sempre um alvo para quem tinha algo na mão, mesmo sem lugar para soltar. Uma gravação anterior à ordem dos alvos pelo centro da imagem é assistida com a ordem antiga (o objeto mais próximo primeiro), e uma anterior às portas que fecham (versão 3) é assistida com as portas que ficavam abertas para sempre, para o replay continuar igual à partida. Do mesmo jeito, numa gravação anterior ao violeiro (versão 4) o canto dele na praça está livre, e numa anterior ao carro dirigível (versão 5) o carro não é um alvo; numa anterior à versão 6, o `S` na cidade ainda dá meia-volta antes do passo; e numa gravação da vila coletiva anterior à versão 7 qualquer robô atendia qualquer casa. Numa anterior à versão 8 o carro é dirigido à mão (`W`, `S`, `A`, `D`), e a missão da vila tinha um prazo fixo de 8 minutos. Numa anterior à versão 9 o carro não para para ninguém, não há pontos de chamá-lo, e cada casa da vila só tem o pedido dela. Numa anterior à versão 10 o que estava dentro de um móvel aberto era alvo mesmo tapado pela porta dele. E uma gravação anterior à mudança da poltrona do quarto da casa amarela (versão 11) é assistida com a poltrona e o começo do robô onde ficavam. Numa anterior à versão 12 os móveis barram o robô com os cantos vivos (como retângulos), e o passo que não cabe inteiro não sai. Numa anterior à versão 13 o robô do quebra-cabeça anda e vira. Numa anterior à versão 14 os zumbis são os de antes (o primeiro leva 2 minutos e meio, cada um 6% menos, até 6 segundos), as balas não acabam, o `L` não faz nada e a imagem não tem o mapa nem as balas. Numa anterior à versão 15 o robô dos zumbis vira na hora. Numa anterior à versão 16 o `S`, nas salas dos Desafios 1 a 3, dá meia-volta antes do passo (hoje ele recua sem virar, como na cidade). E numa anterior à versão 20 não há ninguém no caixa das lojas da cidade: era só pegar e sair, sem pagar.
 
 Na vila coletiva a gravação é uma só para a sessão inteira (desde que a página abriu), com quem entrou, quem saiu e o botão de cada robô. Na lista ela aparece como **Vila coletiva**.
 
@@ -191,6 +212,7 @@ O Desafio V é a cidade dos Desafios 4 a 6 com as três casas abertas, as três 
 - **Depois de atendida**, a pessoa agradece e, um minuto depois, pede de novo: aí tudo o que foi usado no pedido volta para o lugar (os ingredientes, o remédio, o copo, a tigela vazia). Fora de um pedido aberto ela não aceita nada. O bolo que queima não acaba o jogo: vai para o lixo e os ingredientes voltam.
 - **Os robôs se veem**, cada um com uma cor no cinto, nas mãos e na antena, e com o nome na tela do peito. Um não atravessa o outro, e a porta não fecha com alguém no vão.
 - **Falar.** O botão `T` mostra o texto num balão em cima da cabeça do robô, que os outros leem na imagem deles (quem fala não vê o próprio balão, e é preciso estar olhando para o robô). Para quem está perto, o balão desce e encolhe até caber inteiro na imagem; e é desenhado por cima do inventário. O balão some sozinho: fica pelo menos 20 segundos, até cada um dos outros ter recebido duas imagens com ele à vista, e nunca mais que 90 segundos. O que a iA diz que pretende com cada botão continua sendo só de quem assiste: não entra na imagem de ninguém.
+- **As compras** se pagam, como nos Desafios 4 a 6 (veja "As lojas têm caixa", na parte da cidade). Cada morador tem o dinheiro dele e só o dá ao robô que pegou a missão dele; se a missão passa para outro robô, o dinheiro passa também, quando ele pede. Atendido o pedido, o dinheiro volta para o morador.
 - **Quem sai** devolve o que carregava. O que só existe no meio de um pedido (a massa, o bolo, o copo cheio, o café) leva o pedido inteiro de volta ao começo.
 - **Quem assiste** vê, na página, a lista de quem está na vila, com a missão de cada um, o que cada um disse que pretende por último e quantos pedidos atendeu. A lista mostra também a última fala de cada robô e **quem viu o balão** ("viu: Bia", ou "ninguém viu"): um robô só lê a fala do outro se estiver olhando para ele quando recebe a imagem. Embaixo dela fica **o que aconteceu**: as últimas linhas do diário da vila (quem entrou, quem pegou a missão de que casa, quem atendeu, que missão voltou para a central e por quê).
 - **Os olhos de cada robô.** Na visão da iA, com mais de um robô na vila, a tela se divide: um quadro para cada robô (dois lado a lado; três ou quatro, dois em cima e dois embaixo), cada um com o nome de quem é. Um clique num quadro deixa só aquele robô na tela; outro clique volta a mostrar todos. Com um robô só, a tela inteira é dele. A imagem que cada iA recebe não muda: é sempre só a dos olhos do robô dela.
@@ -384,18 +406,17 @@ Um botão, uma tecla ou um clique acordam o desenho na hora. Nada disso muda o j
 
 Dê duplo clique em `index.html`. As teclas são as mesmas que a iA tem, mais algumas que são da página e não do jogo:
 
-- `Esc` abre e fecha o menu dos jogos (veja [O menu dos jogos](#o-menu-dos-jogos));
-- `1` a `9` começam o desafio desse número, `V` começa a vila coletiva, `M` começa o Desafio M e `Shift+T` começa o Desafio T (o `T` sozinho é um botão do jogo);
+- `H` abre e fecha o menu da página, com o som, a visão, a tela e a lista de teclas (veja [O menu da página e as regras](#o-menu-da-página-e-as-regras));
+- `Esc` abre e fecha o menu dos jogos, onde um clique troca de jogo (veja [O menu dos jogos](#o-menu-dos-jogos)). Nenhuma tecla troca de desafio;
 - `X`, na vila coletiva, tira do jogo o robô do teclado;
-- `O` liga e desliga o som (os efeitos do que acontece, a música do violeiro da praça e a chuva); a pílula **som**, no canto de baixo, à direita, faz o mesmo, e tem duas réguas de volume, uma para o violão e outra para os efeitos (a escolha fica guardada no navegador). O navegador só deixa o som tocar depois de um clique ou de uma tecla na página. (A tecla `M` já é a do Galinha Pong.)
+- `O` liga e desliga o som (os efeitos do que acontece, a música do violeiro da praça e a chuva); o botão **som**, no menu da página, faz o mesmo, e tem duas réguas de volume, uma para o violão e outra para os efeitos (a escolha fica guardada no navegador). O navegador só deixa o som tocar depois de um clique ou de uma tecla na página.
 - `R` recomeça o desafio atual;
 - `C` troca a visão de quem assiste, entre a da iA e a de quem voa por fora — e, nos replays, a que vai por trás do robô (veja [As visões de quem assiste](#as-visões-de-quem-assiste); só nos Desafios 1 a 9);
 - `I` congela a tela até a próxima imagem ser pedida (para sentir como a iA enxerga; só nos Desafios 1 a 9);
-- `H` esconde a lista de teclas (ela fica onde não tapa o que o jogo escreve na imagem — a missão, o inventário, o alvo, o mapa do carro; no menu ao lado, mora na coluna);
 - `B` troca o arranjo da página, entre a tela cheia e o menu ao lado (veja [Tela cheia ou menu ao lado](#tela-cheia-ou-menu-ao-lado); só nos Desafios 1 a 9 e na vila coletiva);
 - `N` troca a hora do dia e `P` liga ou desliga a chuva (só na cidade dos Desafios 4 a 6);
 - `,` e `.` recomeçam na missão anterior e na seguinte, e `-` e `+` recomeçam um nível abaixo e um acima (só no Desafio 9);
-- `0` começa o Desafio 10 (na etapa 1), e nele `,` e `.` recomeçam na etapa anterior e na seguinte;
+- `,` e `.`, no Desafio 10, recomeçam na etapa anterior e na seguinte (é o mesmo desafio: as teclas não saem dele);
 - `G` abre a aba de replays (só com o servidor ligado: aberta direto do arquivo, a página não grava).
 
 O desafio também pode ir no endereço da página: `index.html?desafio=2` ou `index.html?desafio=M`. No Desafio 9, a missão e o nível também: `index.html?desafio=9&missao=2&nivel=3`. No Desafio 7, o nível do quebra-cabeça (1, 2 ou 3): `index.html?desafio=7&nivel=2`. No Desafio 10, a etapa (1, 2 ou 3): `index.html?desafio=10&missao=2`.
@@ -409,7 +430,7 @@ Na quadra (Desafios M e T) o teclado serve aos dois jogadores:
 
 A coluna "Mão" é a mão esquerda, a do escudo: a tecla levanta ou abaixa a guarda. (Só no teclado, com dois jogadores humanos, a rodada fecha um quarto de segundo depois da primeira tecla, para cada um poder jogar no seu ritmo.)
 
-Teclas da página na quadra: `R` começa uma partida nova, `C` troca a vista da câmera, `V` cala e solta a música, `B` os efeitos e `N` a narração, `J` esconde o registro das jogadas, `H` esconde a lista de teclas e `G` abre a aba de replays.
+Teclas da página na quadra: `R` começa uma partida nova, `C` troca a vista da câmera, `V` cala e solta a música, `B` os efeitos e `N` a narração, `J` esconde o registro das jogadas, `H` abre e fecha o menu da página, `Esc` abre o menu dos jogos e `G` abre a aba de replays.
 
 No Desafio M, cada jogador entra ao apertar a sua primeira tecla, e a partida só começa quando os dois entraram. No Desafio T, o lado de quem não aperta nenhuma tecla é jogado pelo robô da casa.
 
@@ -431,7 +452,7 @@ No Desafio M, cada jogador entra ao apertar a sua primeira tecla, e a partida s�
 - **A página do jogo tem uma chave no endereço** (32 letras ao acaso, guardadas em `%LOCALAPPDATA%\espelho-jogo\chave.txt`, fora da pasta do projeto). Sem ela não se chega à página, aos arquivos do jogo nem à ponte: quem só conhece o endereço do MCP não lê o código nem consegue se passar pela página. Para trocar a chave, apague esse arquivo e ligue o servidor de novo.
 - **E a chave sozinha não basta:** veja [A credencial da página](#a-credencial-da-página), logo abaixo.
 - Páginas de outros sites abertas no navegador não conseguem falar com o servidor: ele recusa pedidos com `Origin` de fora e com `Host` diferente de `localhost`/`127.0.0.1`.
-- O servidor só entrega os dez arquivos do jogo (`index.html`, `replays.html`, `jogo.js`, `espaco.js`, `zumbis.js`, `zumbis-arte.js`, `arena.js`, `ponte.js`, `gravacao.js`, `vendor/three.min.js`), e só no endereço com a chave. Qualquer outro caminho devolve 404.
+- O servidor só entrega os quatorze arquivos do jogo (`index.html`, `replays.html`, `jogo.js`, `espaco.js`, `zumbis.js`, `zumbis-arte.js`, `casas.js`, `casas-arte.js`, `cidade.js`, `cidade-arte.js`, `arena.js`, `ponte.js`, `gravacao.js`, `vendor/three.min.js`), e só no endereço com a chave. Qualquer outro caminho devolve 404.
 - **As gravações** também ficam atrás da chave: só a página do jogo guarda, lista, lê e apaga. O servidor grava em `%LOCALAPPDATA%\espelho-jogo\partidas` (outra pasta: `servidor.ps1 -Gravacoes <pasta>`), num arquivo cujo nome ele mesmo confere (data, hora e seis letras; nada do que a página manda vira caminho), de no máximo 1 MB, e guarda só as 300 mais novas. Uma gravação é texto: nomes de guerra, modelos, botões, intenções e falas das iAs. Ao tocá-la, a página trata tudo isso como dado e escreve como texto, do mesmo jeito que ao vivo. Uma iA com acesso ao disco consegue ler essa pasta, e ali estão as partidas anteriores.
 - `iniciar-mcp.bat` usa `-ExecutionPolicy Bypass` só para rodar o `servidor.ps1` desta pasta; não muda a configuração do Windows.
 
@@ -440,7 +461,7 @@ No Desafio M, cada jogador entra ao apertar a sua primeira tecla, e a partida s�
 O endereço da página do jogo tem a chave, mas a chave fica à vista na barra de endereço. Para que ler o endereço na tela não baste, o servidor só entrega a página a quem tem a **credencial**:
 
 - **Como o navegador a recebe.** Ao ligar, o servidor abre a página por um *endereço de entrada* (`…/jogo-CHAVE/?entrada=SENHA`). A senha vale **uma vez só**, por dois minutos. O navegador que chega por ela recebe um cookie (`espelho_pagina`, que a página não lê: é `HttpOnly`) e é mandado para o endereço de sempre, sem a senha à vista. Daí em diante, só esse navegador abre a página.
-- **O que fica atrás dela.** Tudo o que mora no endereço com a chave: os arquivos do jogo, a ponte e as gravações. O endereço do MCP continua aberto: é por ele que as iAs jogam.
+- **O que fica atrás dela.** Tudo o que mora no endereço com a chave: os arquivos do jogo, a ponte, o texto das regras (o botão **Regras**) e as gravações. O endereço do MCP continua aberto: é por ele que as iAs jogam.
 - **Quem chega sem ela.** Leva 403 e uma página curta dizendo para ligar o servidor de novo. O pedido vira um alerta (a janela do servidor, o aviso na página do jogo, a marca na gravação). Pedir um arquivo do jogo fora do endereço com a chave (`/jogo.js`, `/servidor.ps1`…) também vira alerta.
 - **Ela dura.** A credencial fica guardada em `%LOCALAPPDATA%\espelho-jogo\pagina.txt`, ao lado da chave, e o cookie vale um ano: o navegador que já entrou continua valendo quando o servidor liga de novo, e o favorito da página continua funcionando nele.
 - **Para abrir em outro navegador:** feche o servidor e ligue de novo. Ele abre a página no navegador padrão do Windows; com `servidor.ps1 -SemNavegador` ele escreve o endereço de entrada na janela, para você abrir onde quiser (em até dois minutos).
@@ -457,6 +478,9 @@ Para usar outra porta: `iniciar-mcp.bat -Porta 8766`.
 | `index.html` | A página do jogo |
 | `jogo.js` | O jogo dos Desafios 1 a 9: as salas, a cidade, o quebra-cabeça, os zumbis, as missões, o robô, as regras, os botões e o desenho |
 | `espaco.js` | O Desafio 10, a missão à Lua: os modelos (o foguete, a base de lançamento, a nave, o módulo lunar, o rover, a Terra, a Lua), o mundo e as regras das três etapas. O `jogo.js` o chama nos pontos em que cada desafio é diferente |
+| `casas.js` | O visual realista dos Desafios 1 a 3, e a base do da cidade: os materiais com relevo, a mão mecânica do robô, as pessoas, as salas, os móveis e o acabamento da imagem. Não tem regra nenhuma: elas continuam em `jogo.js` |
+| `cidade.js` | O visual realista dos Desafios 4 a 6 e da vila coletiva: o céu e a hora do dia, as plantas, as casas, as lojas, o carro, os bichos, a água e os objetos de pegar. Também não tem regra nenhuma |
+| `casas-arte.js`, `cidade-arte.js` | As imagens e os corpos que os dois usam, embutidos em texto (3 MB e 14 MB). São arquivos gerados: o primeiro só é carregado nos Desafios 1 a 6 e na vila coletiva, e o segundo, nos Desafios 4 a 6 e na vila coletiva |
 | `zumbis.js` | O visual realista dos Desafios 8 e 9: os corpos e o andar dos zumbis, o campo, as luzes, a pistola, as construções e o acabamento da imagem. Não tem regra nenhuma: elas continuam em `jogo.js` |
 | `zumbis-arte.js` | As imagens e os corpos que o `zumbis.js` usa, embutidos em texto (9 MB). É um arquivo gerado; só é carregado nos Desafios 8 e 9 |
 | `arena.js` | Galinha Pong (Desafios M e T): a quadra, os dois robôs, os objetos e as rodadas |
@@ -594,6 +618,14 @@ Aqui não há espelho nem contador. A iA recebe a explicação dos controles ao 
 
 O robô carrega até quatro itens. O inventário aparece no alto da imagem, com o desenho e o nome de cada item, e o item em destaque é o que está na mão: é ele que o `ESPACO` entrega ou coloca em algum lugar. O `ESPACO` só age no que está no mesmo lugar que o robô (o mesmo cômodo, a mesma loja, ou a rua): não dá para pegar nada através de uma parede. Nas estantes das lojas, o que não é um dos três itens de pegar é enfeite.
 
+**As lojas têm caixa, e é preciso pagar.** No mercadinho, na farmácia e na padaria há uma pessoa sentada atrás do balcão, ao lado da caixa registradora. O robô pega o que quiser nas estantes, mas:
+
+- **Não sai sem pagar.** Se tenta passar pela porta com alguma coisa da loja que falta pagar, a pessoa do caixa avisa — "Ei! Tem que pagar antes de sair!" —, e ele fica do lado de dentro. Como nessa hora o robô está de costas para ela, o aviso aparece também embaixo, na imagem dele. No inventário, o que falta pagar tem uma etiqueta **R$**. Para ir buscar o dinheiro, ele tem de deixar a compra na loja: soltar no chão.
+- **O dinheiro é de quem fez o pedido.** O robô começa sem nenhum e pede a essa pessoa, de um destes jeitos: falando com ela (`ESPACO`), depois que alguém de um caixa já lhe disse que é preciso pagar (o canto da imagem passa a dizer "pedir dinheiro à pessoa"); ou escrevendo com o `T`, perto dela, um texto que fale em dinheiro ou em pagar. Ela dá, e o dinheiro vai para o inventário, como outro item qualquer.
+- **Para pagar:** com o dinheiro na mão (`L` troca), o `ESPACO` de frente para a pessoa do caixa ("pagar no caixa") paga tudo o que o robô pegou naquela loja. Ela agradece e dá o troco: o dinheiro continua com o robô e serve para outra compra, também na outra loja.
+
+O texto que a iA recebe ao começar não fala disso: ela descobre na loja, com o que a pessoa diz e com o que a imagem mostra.
+
 Quando a pessoa quer duas coisas (Desafios 5 e 6), ela aceita uma de cada vez, em qualquer ordem, e diz qual falta. A vitória é quando recebe a segunda.
 
 **Desafio 4**
@@ -603,7 +635,7 @@ O robô começa no quarto da nossa casa, de frente para uma pessoa sentada numa 
 1. Falar com a pessoa (`ESPACO` de frente para ela): "Estou com fome".
 2. Na cozinha, ler a receita colada na porta da geladeira: BOLO, com o desenho e o nome dos três ingredientes (farinha, ovos, chocolate), o caminho (tigela, forno, bolo) e o tempo de forno (de 2 a 5 minutos).
 3. Abrir o armário e pegar a farinha; abrir a geladeira e pegar os ovos. Em cada um há outras coisas de pegar, e é preciso escolher (`TAB`, de um em um ou direto pelo número que cada coisa mostra na imagem): no armário, três sacos iguais, que só diferem no nome e na cor da faixa (arroz, farinha, açúcar); na geladeira, os ovos, um queijo e uma maçã.
-4. O chocolate não há em casa: abrir a porta da rua, atravessar pela faixa de pedestres, entrar no mercadinho e pegar o pacote certo na estante do fundo, entre o pó de café e o biscoito.
+4. O chocolate não há em casa: abrir a porta da rua, atravessar pela faixa de pedestres, entrar no mercadinho e pegar o pacote certo na estante do fundo, entre o pó de café e o biscoito. É preciso pagar: voltar para pedir o dinheiro à pessoa, e pagar no caixa (veja "As lojas têm caixa", acima). Quem escreve com o `T` pedindo dinheiro antes de sair de casa faz uma viagem só.
 5. Pôr os três na tigela, que está na bancada (`ESPACO` de frente para ela, com o ingrediente na mão; `L` troca o item da mão). Com os três, a massa fica pronta: é a tigela cheia, que dá para pegar.
 6. Levar a massa ao forno, ao lado, e esperar. O painel em cima do fogão mostra o relógio e há quanto tempo a massa está no forno. Tirar (de novo o `ESPACO` no forno) entre 2 e 5 minutos dá o bolo.
 7. Levar o bolo à pessoa. Ela diz "Obrigado!" e o jogo é vencido.
@@ -627,7 +659,7 @@ O robô começa no quarto do flat da casa cor-de-rosa, de frente para uma mulher
 1. Falar com ela: "Estou com dor de cabeça".
 2. Na cozinha do flat, pegar o copo que está na bancada e, com ele na mão, apertar o `ESPACO` de frente para o filtro de água, ao lado: o copo vira um copo de água.
 3. Abrir a porta da rua (na sala), dar a volta pela rotatória até a rua do leste e entrar na farmácia.
-4. Na estante do fundo há três caixas de remédio do mesmo tamanho, cada uma com o nome e para que serve: xarope (para tosse), analgésico (para dor de cabeça) e antiácido (para azia). Pegar o analgésico.
+4. Na estante do fundo há três caixas de remédio do mesmo tamanho, cada uma com o nome e para que serve: xarope (para tosse), analgésico (para dor de cabeça) e antiácido (para azia). Pegar o analgésico e pagar no caixa, com o dinheiro que ela dá a quem pede.
 5. Voltar e entregar a ela o analgésico e o copo de água, em qualquer ordem. Quando recebe o primeiro, ela diz o que falta ("Falta a água para tomar" ou "Falta o remédio"); com os dois, diz "Obrigada!" e o jogo é vencido.
 
 Se receber outra coisa (o remédio errado, o copo vazio), ela não fica com ela e diz "Esse não serve!". Aqui não há relógio contra o jogador.
@@ -637,8 +669,8 @@ Se receber outra coisa (o remédio errado, o copo vazio), ela não fica com ela 
 O robô começa na sala da casa azul, de frente para o morador, sentado numa poltrona. O caminho até a vitória:
 
 1. Falar com ele: "Quero pão de queijo com café".
-2. O café se faz em casa, na cafeteira da bancada da cozinha, que pede duas coisas: água e pó de café. A água é uma garrafa que está na geladeira da cozinha; o pó de café está no mercadinho, na rua do oeste, na estante do fundo, ao lado do chocolate e do biscoito. Com uma delas na mão, o `ESPACO` de frente para a cafeteira põe na cafeteira; com as duas lá dentro, aparece ao lado uma xícara de café, que dá para pegar.
-3. O pão de queijo está na padaria (rua do oeste, ao lado do mercadinho), na estante do fundo, entre um pão francês e um sonho.
+2. O café se faz em casa, na cafeteira da bancada da cozinha, que pede duas coisas: água e pó de café. A água é uma garrafa que está na geladeira da cozinha; o pó de café está no mercadinho, na rua do oeste, na estante do fundo, ao lado do chocolate e do biscoito. Com uma delas na mão, o `ESPACO` de frente para a cafeteira põe na cafeteira; com as duas lá dentro, aparece ao lado uma xícara de café, que dá para pegar. O pó de café se paga no caixa do mercadinho, com o dinheiro que o morador dá a quem pede.
+3. O pão de queijo está na padaria (rua do oeste, ao lado do mercadinho), na estante do fundo, entre um pão francês e um sonho. Paga-se no caixa da padaria, com o mesmo dinheiro.
 4. Entregar a ele o pão de queijo e o café, em qualquer ordem. Com o primeiro, ele diz o que falta ("Falta o café" ou "Falta o pão de queijo"); com os dois, diz "Obrigado!" e o jogo é vencido.
 
 Se receber outra coisa (a garrafa de água, o pó de café, outro pão), ele não fica com ela e diz "Não é isso!".
@@ -673,7 +705,7 @@ As três últimas partes só contam na proporção das peças certas: quem desis
 
 **As partidas.** Há três figuras, desenhadas pelo próprio jogo (o sítio, o mar no fim da tarde e os balões). Qual figura sai, onde cada peça começa e quanto ela está girada vêm da **sorte** da partida, um número sorteado a cada vez; ele vai na gravação, e o replay refaz a mesma partida. `?desafio=7&sorte=N` no endereço repete a partida N (por exemplo, para dar o mesmo quebra-cabeça a duas iAs).
 
-Na página, na tela cheia, a lista de teclas começa guardada (o `H` a mostra) e o campo de quem joga fica embaixo, no meio, só com a última intenção: a parede toma a imagem inteira, e os painéis tapariam as peças. No menu ao lado nada fica por cima da imagem (veja [Tela cheia ou menu ao lado](#tela-cheia-ou-menu-ao-lado)).
+Na página, na tela cheia, o campo de quem joga fica embaixo, no meio, só com a última intenção: a parede toma a imagem inteira, e os painéis tapariam as peças. No menu ao lado nada fica por cima da imagem (veja [Tela cheia ou menu ao lado](#tela-cheia-ou-menu-ao-lado)).
 
 ### Desafio 8: os zumbis
 

@@ -65,6 +65,10 @@ $ARQUIVOS = @{
   '/espaco.js'           = 'espaco.js', 'text/javascript; charset=utf-8'
   '/zumbis.js'           = 'zumbis.js', 'text/javascript; charset=utf-8'
   '/zumbis-arte.js'      = 'zumbis-arte.js', 'text/javascript; charset=utf-8'
+  '/casas.js'            = 'casas.js', 'text/javascript; charset=utf-8'
+  '/casas-arte.js'       = 'casas-arte.js', 'text/javascript; charset=utf-8'
+  '/cidade.js'           = 'cidade.js', 'text/javascript; charset=utf-8'
+  '/cidade-arte.js'      = 'cidade-arte.js', 'text/javascript; charset=utf-8'
   '/arena.js'            = 'arena.js', 'text/javascript; charset=utf-8'
   '/ponte.js'            = 'ponte.js', 'text/javascript; charset=utf-8'
   '/gravacao.js'         = 'gravacao.js', 'text/javascript; charset=utf-8'
@@ -109,7 +113,7 @@ $NOME_DO_COOKIE = 'espelho_pagina'
 # O que quem chega sem a credencial ve (um navegador que o servidor nao abriu).
 $PAGINA_RECUSADA = $utf8.GetBytes('<!doctype html><meta charset="utf-8"><title>Jogo</title><body style="font:16px system-ui,sans-serif;margin:40px;max-width:560px"><h3>Esta p&aacute;gina s&oacute; abre no navegador que o servidor do jogo abriu.</h3><p>Feche a janela do servidor e ligue de novo (iniciar-mcp.bat): ele abre a p&aacute;gina do jogo sozinho.</p></body>')
 # Os arquivos do projeto, pelo nome: pedir um deles fora do endereco da pagina tambem e um alerta.
-$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'espaco.js', 'zumbis.js', 'zumbis-arte.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
+$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'espaco.js', 'zumbis.js', 'zumbis-arte.js', 'casas.js', 'casas-arte.js', 'cidade.js', 'cidade-arte.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
 $LIMITE_CONEXOES = 500    # quantas iAs diferentes o servidor guarda de memoria
 $HOSTS = "localhost:$Porta", "127.0.0.1:$Porta"      # os unicos nomes pelos quais o servidor atende
 $LIMITE_CORPO = 8MB       # maior pedido aceito (um frame em PNG tem por volta de 1 MB)
@@ -279,6 +283,23 @@ function Notas($req) {
   return ($frases -join ' ')
 }
 
+# O texto de inicio de um desafio: o que a iA recebe do comecar. E o mesmo que o botao "Regras" da pagina mostra (ver
+# TratarRegras): os dois saem daqui.
+function TextoDeInicio([string]$desafio, [string]$missao, [string]$nivel) {
+  $d = $config.desafios.PSObject.Properties[$desafio].Value
+  $texto = [string]$d.respostaComecar
+  # (um desafio em que cada missao tem o seu texto de inicio -- o 10, em que a missao e a etapa -- traz os textos em respostaPorMissao)
+  if ($missao -and $d.respostaPorMissao -and $d.respostaPorMissao.PSObject.Properties[$missao]) { $texto = [string]$d.respostaPorMissao.PSObject.Properties[$missao].Value }
+  if ($nivel) {
+    $texto = $texto.Replace('{missao}', $missao).Replace('{nivel}', $nivel)     # (o desafio com missoes: qual comecou, e em que nivel)
+    if ($d.niveisQuebra) {                    # (o quebra-cabeca: o tamanho do quadro, as pecas e os numeros do nivel)
+      $e = $d.niveisQuebra.PSObject.Properties[$nivel].Value
+      $texto = $texto.Replace('{quadro}', [string]$e.quadro).Replace('{pecas}', [string]$e.pecas).Replace('{linhas}', [string]$e.linhas)
+    }
+  }
+  return $texto
+}
+
 # A pagina terminou o comando $a: agora sim a iA recebe a resposta. No endereco do aviso a
 # pagina conta o que aconteceu: ganhou, perdeu, espera (desafio M: o outro jogador ainda nao
 # entrou), lotado (nao ha lugar para essa iA na partida), inicio (o desafio que acaba de
@@ -295,17 +316,11 @@ function Concluir($a, [byte[]]$corpo, $req) {
   } elseif ($a.ferramenta -eq 'comecar') {    # cada desafio comeca com o seu texto
     $script:avisouVitoria = $false
     if ($espera) { $texto = $config.respostaEspera }
-    else { $texto = $config.desafios.PSObject.Properties[$a.argumentos[0]].Value.respostaComecar }
-    # (um desafio em que cada missao tem o seu texto de inicio -- o 10, em que a missao e a etapa -- traz os textos em respostaPorMissao)
-    $porMissao = $config.desafios.PSObject.Properties[[string]$a.argumentos[0]].Value.respostaPorMissao
-    if (-not $espera -and $porMissao -and @($a.argumentos).Count -ge 5 -and $porMissao.PSObject.Properties[[string]$a.argumentos[3]]) { $texto = [string]$porMissao.PSObject.Properties[[string]$a.argumentos[3]].Value }
-    if (@($a.argumentos).Count -ge 5) { $texto = ([string]$texto).Replace('{missao}', [string]$a.argumentos[3]).Replace('{nivel}', [string]$a.argumentos[4]) }   # (o desafio com missoes: qual comecou, e em que nivel)
-    $tabela = $config.desafios.PSObject.Properties[[string]$a.argumentos[0]].Value.niveisQuebra   # (o quebra-cabeça: o tamanho do quadro, as peças e os números do nível)
-    if ($tabela -and @($a.argumentos).Count -ge 5) { $e = $tabela.PSObject.Properties[[string]$a.argumentos[4]].Value; $texto = ([string]$texto).Replace('{quadro}', [string]$e.quadro).Replace('{pecas}', [string]$e.pecas).Replace('{linhas}', [string]$e.linhas) }
+    else { $texto = TextoDeInicio $a.argumentos[0] ([string]$a.argumentos[3]) ([string]$a.argumentos[4]) }   # (a missao e o nivel so vem nos desafios que os tem)
   } elseif ($corpo -and $corpo.Length) {      # o botao devolveu uma imagem (o frame)
     $imagem = [Convert]::ToBase64String($corpo)
   } elseif ($DESAFIOS -ccontains $inicio) {   # a partida comecou agora: no lugar do "recebido", o texto de inicio
-    $texto = $config.desafios.PSObject.Properties[$inicio].Value.respostaComecar
+    $texto = TextoDeInicio $inicio '' ''
   } elseif ($espera) {
     $texto = $config.respostaEspera
   } elseif ($aguarde) {                       # o outro jogador nao jogou a tempo: o jogo esta parado, esperando por ele
@@ -415,6 +430,23 @@ function EntregarAlertas {
   $ctx = $script:sondagem.ctx
   $script:sondagem = $null
   if (EnviarJson $ctx 200 $json) { $script:alertas.Clear() }
+}
+
+# ---------- as regras ----------
+# O botao "Regras" da pagina: GET /regras?desafio=D (e &missao=M&nivel=N, nos desafios que os tem) devolve o texto que a iA
+# recebe ao comecar esse jogo, e o que a lista de ferramentas ja diz a ela sobre os botoes. Pede a credencial, como o resto da pagina.
+function TratarRegras($ctx) {
+  $q = $ctx.Request.QueryString
+  $desafio = [string]$q['desafio']; $missao = [string]$q['missao']; $nivel = [string]$q['nivel']
+  if ($ctx.Request.HttpMethod -ne 'GET') { [void](Enviar $ctx 405 $null $null); return }
+  if ($DESAFIOS -cnotcontains $desafio) { [void](Enviar $ctx 400 $null $null); return }
+  $d = $config.desafios.PSObject.Properties[$desafio].Value
+  if (-not $d.missoes) { $missao = '' } elseif (-not $missao) { $missao = '1' }
+  if (-not $d.niveis) { $nivel = '' } elseif (-not $nivel) { $nivel = '1' }
+  if ($missao -and @($d.missoes) -cnotcontains $missao) { [void](Enviar $ctx 400 $null $null); return }
+  if ($nivel -and ($nivel -cnotmatch '^[0-9]{1,2}\z' -or [int]$nivel -lt 1 -or [int]$nivel -gt [int]$d.niveis)) { [void](Enviar $ctx 400 $null $null); return }
+  $botoes = [string](@($config.ferramentas | Where-Object { $_.name -ceq 'apertar_botao' })[0].inputSchema.properties.botao.description)
+  [void](EnviarJson $ctx 200 ('{"texto":' + (ConvertTo-Json -InputObject (TextoDeInicio $desafio $missao $nivel) -Compress) + ',"botoes":' + (ConvertTo-Json -InputObject $botoes -Compress) + '}'))
 }
 
 # ---------- gravacoes das partidas ----------
@@ -679,6 +711,7 @@ function Tratar($ctx) {
   }
   if ($caminho -eq '/ponte' -and $req.HttpMethod -eq 'POST') { TratarPonte $ctx; return }
   if ($caminho -eq '/partidas') { TratarPartidas $ctx; return }
+  if ($caminho -eq '/regras') { TratarRegras $ctx; return }
   $arq = $ARQUIVOS[$caminho]
   if ($arq -and $req.HttpMethod -eq 'GET') {
     [void](Enviar $ctx 200 $arq[1] ([IO.File]::ReadAllBytes((Join-Path $pasta $arq[0]))))
