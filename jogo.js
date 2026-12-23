@@ -4705,12 +4705,14 @@
   // onde (ver areas); na rua, onde quem ilumina é o sol, a lâmpada fica na casa ou na loja mais perto.
   const luzDaqui = () => {
     if (espaco) return espaco.luz();            // (desafio 10: quem ilumina é o sol de cada etapa)
-    if (REGRAS.zumbis) return { x: estado.x, y: 3.4, z: estado.z, forca: 3.2 };   // (no campo dos zumbis: um lampião em cima do robô, que clareia quem chega perto; nas missões, ele anda com o robô)
+    if (REGRAS.zumbis) return { x: estado.x, y: 3.4, z: estado.z, forca: realista ? 0.55 : 3.2 };   // (no campo dos zumbis: um lampião em cima do robô, que clareia quem chega perto; nas missões, ele anda com o robô)
     if (!REGRAS.vila) return { x: centro(estado.sala), y: SALA.A - 0.35, z: 0, forca: 2.1 };
     const l = areas[estado.sala].luz;
     return typeof l === 'function' ? l() : l;
   };
   let modoIA = false;
+  let realista = null;                          // o visual realista dos zumbis (desafios 8 e 9), quando zumbis.js foi carregado: ver criarCampo. Só muda o desenho, nunca o jogo.
+  let fotografando = false;                     // (a imagem que está sendo desenhada é a da iA, mesmo que quem assiste esteja voando)
 
   function vetores() {
     const a = estado.rumo * GIRO;
@@ -5398,6 +5400,7 @@
   // A imagem tem sempre o mesmo tamanho, seja qual for o tamanho da janela.
   function frame() {
     if (COLETIVO) { cadaRobo(() => { animarRobo(1); porCorpo(); }); refrescarHUD(); }   // os outros robôs no lugar, e o que vai por cima da imagem, que é deste
+    fotografando = true;
     animar(1, 1);                               // sem animação pela metade
     aplicarVisual();
     if (COLETIVO) contarVistas(atual);          // (os balões de fala que esta imagem mostra: ver falaVale)
@@ -5409,7 +5412,8 @@
     const imagem = canvas.toDataURL('image/png');
     renderer.setPixelRatio(densidade);          // de volta ao tamanho que a imagem tem na janela, na mesma hora
     definirTamanho(tela.w, tela.h);
-    if (vista.voando) desenharDeFora(); else if (variosOlhos()) { ultimoMosaico = 0; desenharMosaico(performance.now()); } else desenhar();   // (a janela volta a mostrar a visão de quem assiste: a imagem da iA é sempre a dos olhos do robô)
+    fotografando = false;
+    if (vista.voando) { if (realista) aplicarVisual(); desenharDeFora(); } else if (variosOlhos()) { ultimoMosaico = 0; desenharMosaico(performance.now()); } else desenhar();   // (a janela volta a mostrar a visão de quem assiste: a imagem da iA é sempre a dos olhos do robô)
     resposta('frame', true, `${FRAME.l}x${FRAME.a}`);
     return imagem;
   }
@@ -5564,6 +5568,7 @@
     const noCarro = !!estado.dirigindo, adiante = noCarro ? CARRO.olho : 0;
     camera.position.set(visual.x - Math.sin(visual.yaw) * adiante, ALTURA_OLHOS + (noCarro ? CARRO.banco : 0) + visual.chao, visual.z - Math.cos(visual.yaw) * adiante);
     camera.rotation.set(noCarro || quebra || zumbi ? 0 : INCLINACAO, visual.yaw, 0);   // (no quebra-cabeça ele também olha reto: de frente para a parede, as peças saem quadradas na imagem)
+    if (realista) realista.passo(zumbi, visual, hora());   // (a pistola, a lanterna, a lua, a névoa e o tiro, conforme onde o robô está agora)
     if (espaco) espaco.olhar(camera);           // (desafio 10: os olhos de quem a etapa manda — o robô olhando para cima, sentado na nave, ou a câmera do rover)
     atualizarBalao();
   }
@@ -5602,7 +5607,7 @@
       if (!(espaco && espaco.corpoAVista())) camera.layers.disable(COLETIVO ? atual.camada : 1);   // o próprio corpo fica de fora; os dos outros robôs, à vista (no desafio 10, na chegada à vila, a câmera é de fora: o robô aparece)
       camera.layers.enable(2);
       refletirEspelhos(camera);                 // os espelhos das casas, com as sombras deste desenho
-      renderer.render(cena, camera);
+      if (realista) realista.desenhar(camera); else renderer.render(cena, camera);
       return;
     }
     // 1) o mundo refletido no plano do espelho, com o robô inteiro visível
@@ -5884,7 +5889,7 @@
     const relogioAnda = !ASSISTINDO || !!(toca && toca.tocando && !toca.acabou());   // (numa gravação em pausa, o que depende do relógio do jogo está parado)
     if (relogioAnda && ((zumbi && zumbi.comeco !== null && zumbi.fim === null) || (vila.carro && vila.carro.viagem))) return RITMO.vivo;
     if (espaco) return relogioAnda && espaco.vivo() ? RITMO.vivo : RITMO.ambiente;   // (desafio 10: uma cena em andamento — o guindaste, o lançamento, o rover andando — pede o ritmo vivo; no resto do tempo, o de ambiente: as chamas, a bandeira, as nuvens da Terra)
-    return REGRAS.vila || pessoa ? RITMO.ambiente : RITMO.parado;
+    return REGRAS.vila || pessoa || realista ? RITMO.ambiente : RITMO.parado;   // (realista: a névoa e o capim, que o vento mexe)
   }
   for (const tipo of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel']) window.addEventListener(tipo, () => acordarDesenho(), { capture: true, passive: true });   // (quem assiste mexeu: pode ter mudado o que se vê)
 
@@ -6658,7 +6663,7 @@
     z.balas--;
     z.tiros++;
     const lado = mod8(estado.rumo), alvo = vivosAgora().filter(m => m.faixa === lado).sort((a, b) => distanciaDoZumbi(a, t) - distanciaDoZumbi(b, t))[0];
-    z.tiro = { lado, ate: alvo ? distanciaDoZumbi(alvo, t) : ZUMBI.longe + 30, visto: depressa ? -1e9 : performance.now() };   // (o risco do tiro, para quem assiste: do robô, para o lado em que ele olha, até essa distância)
+    z.tiro = { lado, ate: alvo ? distanciaDoZumbi(alvo, t) : ZUMBI.longe + 30, acertou: alvo ? { x: ladoDoZumbi(alvo).fx * distanciaDoZumbi(alvo, t), z: ladoDoZumbi(alvo).fz * distanciaDoZumbi(alvo, t) } : null, visto: depressa ? -1e9 : performance.now() };   // (o risco do tiro, para quem assiste: do robô, para o lado em que ele olha, até essa distância)
     if (!alvo) {
       z.novidades.push({ tipo: 'tiroPerdido', balas: z.balas });
       return resposta('atirar', false, 'o tiro não acertou nada');
@@ -6755,6 +6760,20 @@
     raiz.add(g);
     salas[1] = { n: 1, cx: 0, grupo: g, objetos: [], porta: null, cesta: null, chapeu: null, outroRobo: null, presente: null, pessoa: null, geladeira: null, agua: null };
     vila.focarSol = () => { };                  // (aqui não há sol: o desenho é o da cidade, sem espelho: ver desenhar)
+    if (window.zumbisReais) {                   // o visual realista (ver zumbis.js): o campo, a pistola e os zumbis são os de lá. O que vem abaixo é o desenho simples, de blocos.
+      realista = window.zumbisReais.montar({
+        cena, camera, voador, renderer, luzGeral, lampada, ZUMBI, GIRO, FRAME, caixaSuave,
+        campanha: campanha && { X: CAMPANHA.x, Z1: CAMPANHA.z1, Z2: CAMPANHA.z2, get obstaculos() { return campanha.obstaculos; } },
+        raizDoCampo: () => salas[1].grupo,
+        longe(c, v) { c.far = 200; v.far = 340; },
+        recarga: () => prazoDoZumbi(ZUMBI.recarga),
+        pelosOlhos: () => fotografando || !vista.voando,
+        acordar: () => acordarDesenho(0, true),
+      });
+      realista.campo(g);
+      realista.vestirRobo(robo, bracoDireito, eu.ombroE);
+      return;
+    }
     camera.far = 200; voador.far = 340;
     cena.fog = new T.Fog(0x0e1728, 40, 170);
     luzGeral.color.set(0x9fb6e8); luzGeral.groundColor.set(0x1c2a22); luzGeral.intensity = 0.7;
@@ -6822,6 +6841,7 @@
   let pecasDoZumbi = null;
   const corposLivres = [];
   function corpoDeZumbi(k) {
+    if (realista) return realista.corpo(k, corposLivres);
     if (corposLivres.length) { const c = corposLivres.pop(); c.grupo.visible = true; c.grupo.scale.setScalar(ZUMBI.porte); return c; }
     const P = pecasDoZumbi || (pecasDoZumbi = {
       perna: new T.BoxGeometry(0.17, 0.8, 0.19), tronco: new T.BoxGeometry(0.52, 0.62, 0.28), cabeca: new T.BoxGeometry(0.31, 0.31, 0.3), braco: new T.BoxGeometry(0.13, 0.13, 0.62), olho: new T.SphereGeometry(0.036, 10, 8), boca: new T.BoxGeometry(0.15, 0.045, 0.02),
@@ -6857,12 +6877,16 @@
     salas[1].grupo.add(grupo);
     return { grupo, tronco, pernas, bracos };
   }
+  // (o visual realista) O corpo do zumbi, na pose desta hora: `anda` diz quanto ele andou, a pressa dele (m/s), a que distância do robô está e se vem atrás dele.
+  const posar = (c, morreu, agora, anda) => c.pose(Object.assign(anda, { caindo: morreu === null ? null : (agora - morreu) / 1000, olhos: vista.voando ? [camera.position, voador.position] : [camera.position] }));
+  // Quanto dura a queda; no visual realista, também o tempo que o corpo fica no chão.
+  const tempoDaQueda = () => realista ? realista.FICA * 1000 : ZUMBI.caida;
   // Põe cada zumbi onde ele está nesta hora, andando; e o que levou o tiro, caindo.
   function porZumbis(k) {
     const z = zumbi, agora = hora(), t = z.fim !== null ? z.fim : agora;
     if (campanha) porZumbisDaCampanha(k === undefined ? 1 : k);   // (nas missões: os zumbis do campo, onde a conta os pôs)
     for (const m of z.lista) {
-      const caindo = m.morreu === null ? 0 : (agora - m.morreu) / ZUMBI.caida;
+      const caindo = m.morreu === null ? 0 : (agora - m.morreu) / tempoDaQueda();
       if (caindo >= 1 || caindo < 0) { if (m.corpo) { m.corpo.grupo.visible = false; corposLivres.push(m.corpo); m.corpo = null; } continue; }
       const c = m.corpo || (m.corpo = corpoDeZumbi(m.k)), d = distanciaDoZumbi(m, m.morreu === null ? t : m.morreu), v = ladoDoZumbi(m), passo = (ZUMBI.longe - d) * 3.3 + m.k;
       c.grupo.position.set(v.fx * d, 0.035 * Math.abs(Math.sin(passo)), v.fz * d);
@@ -6875,6 +6899,12 @@
         if (gemeu > (m.gemeu || 0) && !calado && m.gemeu !== undefined) som.efeito(d <= 7.5 ? 'rosnado' : 'gemido', onde, 42);
         m.gemeu = gemeu;
       }
+      if (realista) {                           // (de frente para o robô; quem acaba de aparecer sai de dentro da terra)
+        c.grupo.rotation.y = m.faixa * GIRO + Math.PI;
+        c.solo = 2.3 * Math.max(0, 1 - (t - m.nasceu) / Math.min(1800, m.dura * 0.16)) ** 1.5;
+        posar(c, m.morreu, agora, { passo, v: (ZUMBI.longe - ZUMBI.toque) / m.dura * 1000, d, caca: true });
+        continue;
+      }
       c.grupo.rotation.set(1.5 * Math.min(1, caindo * 1.6), m.faixa * GIRO + Math.PI, 0);   // (de frente para o robô; quem leva o tiro cai de costas)
       c.grupo.scale.setScalar(ZUMBI.porte * (caindo > 0.7 ? Math.max(0.02, (1 - caindo) / 0.3) : 1));
       c.pernas[0].rotation.x = 0.55 * Math.sin(passo);
@@ -6883,6 +6913,7 @@
       c.bracos[1].rotation.x = -0.14 * Math.sin(passo * 0.5 + 1);
       c.tronco.rotation.z = 0.07 * Math.sin(passo * 0.5);
     }
+    if (realista) return;                       // (o tiro é desenhado em zumbis.js: ver passo)
     // o risco do tiro e o clarão dele: por uma fração de segundo
     const tiro = z.tiro, idade = tiro ? performance.now() - tiro.visto : Infinity, aceso = idade < 140;
     rastro.visible = aceso;
@@ -7166,6 +7197,7 @@
   // do lugar aonde é preciso chegar agora (ver acenderMarcos). Os lugares não têm letra nem número: cada um é o que é.
   // (Por dentro, campanha.A é a frente do abrigo, onde o robô começa, e campanha.B, a frente do gerador ou do posto.)
   function criarMarco(x, z) {
+    if (realista) return realista.marco(campanha.grupo, x, z);
     const g = new T.Group();
     g.position.set(x, 0, z);
     const facho = malha(g, new T.CylinderGeometry(0.4, 0.4, 16, 20, 1, true), luminoso({ color: 0x4dff9a, transparent: true, opacity: 0.34, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }), 0, 10.4, 0);
@@ -7189,6 +7221,7 @@
   // e uma antena. Com luz, as frestas e a lâmpada da porta ficam acesas; sem luz (a missão do gerador, até ele voltar), não.
   const Z_DO_ABRIGO = 4.1;
   function criarAbrigo(pai) {
+    if (realista) return realista.abrigo(pai, Z_DO_ABRIGO);
     const g = new T.Group(), ferro = mat(0x2f353c, { roughness: 0.6, metalness: 0.4 }), saco = mat(0x8a7a55, { roughness: 1 }), bolsa = caixaSuave(0.7, 0.26, 0.38, 0.1);
     const fresta = mat(0x1a1f25, { roughness: 0.4, emissive: 0xffc46b, emissiveIntensity: 0 }), placa = placaEscrita('ABRIGO', 512, 128, '#e8eef2'), bulbo = luminoso({ color: 0x3a3f46 });
     g.position.set(0, 0, Z_DO_ABRIGO);
@@ -7209,6 +7242,7 @@
   }
   // O gerador (missão 1), do outro lado do campo: a máquina, com a luz de estado (vermelha, parado; verde, funcionando), e o poste do holofote.
   function criarGerador(pai, x, z) {
+    if (realista) return realista.gerador(pai, x, z);
     const g = new T.Group(), ferro = mat(0x2f353c, { roughness: 0.6, metalness: 0.4 }), piloto = luminoso({ color: 0xff3b30 }), foco = luminoso({ color: 0x4a4f56 });
     g.position.set(x, 0, z);
     malha(g, new T.BoxGeometry(2.1, 0.16, 1.35), mat(0x62676e, { roughness: 1 }), 0, 0.08, 0);
@@ -7228,6 +7262,7 @@
   }
   // O posto médico abandonado (missão 2), do outro lado do campo: uma cabana com a cruz vermelha e, no telhado, a sirene do alarme.
   function criarPosto(pai, x, z) {
+    if (realista) return realista.posto(pai, x, z);
     const g = new T.Group(), sirene = luminoso({ color: 0x5a1512 });
     g.position.set(x, 0, z);
     malha(g, new T.BoxGeometry(3.2, 2.2, 2.2), mat(0xd3d7d0, { roughness: 0.9 }), 0, 1.1, 0);
@@ -7259,6 +7294,7 @@
     for (let i = blocos.length - 1; i >= 0; i--) if (blocos[i].doCampo) blocos.splice(i, 1);
     if (c.caixa && c.caixa.parent) c.caixa.parent.remove(c.caixa);
     if (c.grupo) c.grupo.parent.remove(c.grupo);
+    if (realista) realista.limpar();
     c.grupo = new T.Group();
     salas[1].grupo.add(c.grupo);
     Object.assign(c, { obstaculos: [], zumbis: [], k: 0, andar: null, caixa: null, comCaixa: false, passos: 0, marcos: {}, abrigo: null, gerador: null, posto: null });
@@ -7292,6 +7328,7 @@
     c.obstaculos.forEach((o, i) => {
       blocos.push({ nome: o.nome, cx: o.x, cz: o.z, r: o.r, x1: o.x - o.r, x2: o.x + o.r, z1: o.z - o.r, z2: o.z + o.r, doCampo: true });
       if (o.predio) return;                     // (o desenho das construções vem logo abaixo)
+      if (realista) return realista.obstaculo(c.grupo, o, i);
       if (o.nome === 'pedra') {
         const p = malha(c.grupo, bola, pedra, o.x, o.r * 0.4, o.z);
         p.scale.set(o.r * 1.1, o.r * (0.62 + 0.4 * o.alto), o.r * 1.1);
@@ -7306,14 +7343,16 @@
     if (c.m === 1) c.gerador = criarGerador(c.grupo, c.B.x, c.B.z - 2.7);
     if (c.m === 2) {                            // o posto médico e, na frente dele, a caixa de remédios: branca, com a cruz vermelha
       c.posto = criarPosto(c.grupo, c.B.x, c.B.z - 3.1);
-      c.caixa = new T.Group();
+      c.caixa = realista ? realista.caixaDeRemedios() : new T.Group();
+      if (!realista) {
       malha(c.caixa, caixaSuave(0.56, 0.42, 0.42, 0.04), mat(0xe6e9e3, { roughness: 0.8, emissive: 0x4a4c48, emissiveIntensity: 0.5 }), 0, 0.21, 0);
       malha(c.caixa, new T.BoxGeometry(0.585, 0.06, 0.445), mat(0x39404d, { roughness: 0.6, metalness: 0.3 }), 0, 0.38, 0);
       for (const lado of [-1, 1]) for (const [l, a] of [[0.07, 0.22], [0.22, 0.07]]) malha(c.caixa, new T.BoxGeometry(l, a, 0.012), luminoso({ color: 0xe0282d }), 0, 0.19, lado * 0.216);
+      }
       c.caixa.position.set(c.B.x, 0, c.B.z);
       c.grupo.add(c.caixa);
     }
-    fazSombra(c.grupo);
+    if (realista) realista.plantarNaMissao(c.grupo); else fazSombra(c.grupo);   // (o capim; e lá cada peça já diz se faz sombra)
     c.alvo = c.m === 3 ? null : 'B';
     acenderMarcos();
     REGRAS.mensagem = linhas[0] = `Missão ${c.m}, nível ${c.nivel}: ${MISSOES[c.m].nome}. ${MISSOES[c.m].historia} Nenhum zumbi pode encostar em você.`;
@@ -7487,7 +7526,7 @@
     z.balas--;
     z.tiros++;
     const alvo = naMira(), a = estado.rumo * GIRO, longe = CAMPANHA.alcance + 16;
-    z.tiro = { lado: mod8(estado.rumo), ox: estado.x, oz: estado.z, ax: alvo ? alvo.x : estado.x - Math.sin(a) * longe, az: alvo ? alvo.z : estado.z - Math.cos(a) * longe, visto: depressa ? -1e9 : performance.now() };
+    z.tiro = { lado: mod8(estado.rumo), ox: estado.x, oz: estado.z, ax: alvo ? alvo.x : estado.x - Math.sin(a) * longe, az: alvo ? alvo.z : estado.z - Math.cos(a) * longe, acertou: alvo ? { x: alvo.x, z: alvo.z } : null, visto: depressa ? -1e9 : performance.now() };
     // O barulho: o zumbi que está perto o bastante para ouvir (e ainda não vinha atrás do robô) vai até o lugar de onde veio o
     // tiro. Ele não sabe onde o robô está: se o robô sair dali, o zumbi chega, não acha ninguém e fica por lá; se, no caminho
     // ou lá, o robô estiver à vista, aí sim ele passa a persegui-lo (ver tiqueDaCampanha).
@@ -7531,11 +7570,18 @@
   function porZumbisDaCampanha(k) {
     const c = campanha, agora = hora(), calado = depressa || zumbi.fim !== null, segue = Math.min(1, k * 1.6);
     for (const q of c.zumbis) {
-      const caindo = q.morreu === null ? 0 : (agora - q.morreu) / ZUMBI.caida;
+      const caindo = q.morreu === null ? 0 : (agora - q.morreu) / tempoDaQueda();
       if (caindo >= 1 || caindo < 0) { if (q.corpo) { q.corpo.grupo.visible = false; corposLivres.push(q.corpo); q.corpo = null; } continue; }
       const corpo = q.corpo || (q.corpo = corpoDeZumbi(q.k));
       if (q.vx === undefined || k >= 1) { q.vx = q.x; q.vz = q.z; } else { q.vx += (q.x - q.vx) * segue; q.vz += (q.z - q.vz) * segue; }
       corpo.grupo.position.set(q.vx, 0.035 * Math.abs(Math.sin(q.passo)), q.vz);
+      if (realista) {                           // (quem anda à toa vai devagar; a pressa sai de quanto ele andou desde o último desenho)
+        const ms = agora - (q.vistoEm || agora), andou = Math.max(0, q.passo - (q.passoVisto === undefined ? q.passo : q.passoVisto)) / 3.3;
+        if (ms > 0) q.pressa = (q.pressa || 0) + (Math.min(6, andou / ms * 1000) - (q.pressa || 0)) * Math.min(1, ms / 350);
+        q.vistoEm = agora; q.passoVisto = q.passo;
+        corpo.grupo.rotation.y += Math.atan2(Math.sin(q.rumo - corpo.grupo.rotation.y), Math.cos(q.rumo - corpo.grupo.rotation.y)) * (k >= 1 ? 1 : Math.min(1, k * 0.6));   // (vira aos poucos, sem dar um tranco)
+        posar(corpo, q.morreu, agora, { passo: q.passo, v: q.pressa || 0, d: ateORobo(q), caca: q.caca });
+      } else {
       corpo.grupo.rotation.set(1.5 * Math.min(1, caindo * 1.6), q.rumo, 0);
       corpo.grupo.scale.setScalar(ZUMBI.porte * (caindo > 0.7 ? Math.max(0.02, (1 - caindo) / 0.3) : 1));
       corpo.pernas[0].rotation.x = 0.55 * Math.sin(q.passo);
@@ -7543,6 +7589,7 @@
       corpo.bracos[0].rotation.x = 0.14 * Math.sin(q.passo * 0.5);
       corpo.bracos[1].rotation.x = -0.14 * Math.sin(q.passo * 0.5 + 1);
       corpo.tronco.rotation.z = 0.07 * Math.sin(q.passo * 0.5);
+      }
       if (q.morreu !== null) continue;
       // para quem assiste ouvir: as pisadas de quem vem atrás do robô, e um rosnado quando chega perto
       const pisadas = Math.floor(q.passo / Math.PI), d = ateORobo(q), faixa = d <= 2.6 ? 2 : d <= 6 ? 1 : 0;
@@ -8483,7 +8530,7 @@
     vidro.visible = !REGRAS.semEspelho && !REGRAS.espelhoDisfarcado;
     voador.layers.enable(3);                    // 2) o mundo real por cima, com o balão da pessoa
     if (!REGRAS.semEspelho || !pouparSombras || solMudou) { renderer.shadowMap.needsUpdate = true; sombrasEm = performance.now(); }   // (na cidade, no ritmo de ambiente, as sombras já feitas servem: ver "o ritmo do desenho")
-    renderer.render(cena, voador);
+    if (realista) { calcularSombras(voador); realista.desenhar(voador); } else renderer.render(cena, voador);
     porPensamento();
   }
   // O balão do que a iA pretende, em cima da cabeça do robô: a última intenção, no lugar da tela em que a cabeça aparece.
@@ -8737,7 +8784,7 @@
   // Nas salas, os programas da placa de vídeo são pedidos todos de uma vez, antes do primeiro desenho: ela os monta enquanto a
   // página termina de se arrumar, e o primeiro desenho sai mais cedo (medido: uns 70 ms). Na cidade não compensa: são milhares
   // de peças para percorrer, e isso custa mais do que se ganha.
-  if (!REGRAS.vila) try { renderer.compile(cena, camera); } catch (e) { }
+  if (!REGRAS.vila && !realista) try { renderer.compile(cena, camera); } catch (e) { }   // (o visual realista faz isso quando as imagens dele chegam: ver o fim de zumbis.js)
   if (quebra) {                                 // no quebra-cabeça: as contas no campo de quem assiste, desde o começo; e, se a lista de teclas está solta por cima da imagem, ela começa guardada (o H a mostra), porque a parede toma a imagem inteira
     desenharQuer();
     if (elAjuda.classList.contains('solta')) elAjuda.hidden = true;

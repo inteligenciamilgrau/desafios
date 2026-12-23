@@ -17,3 +17,6 @@ desktop.ini
 
 # Oficina do Desafio 10 (as partes de que o espaco.js foi montado, a bancada de prévia e os testes): fica só nesta máquina
 _espaco/
+
+# Oficina dos zumbis realistas (Desafios 8 e 9): imagens geradas, roteiros do Blender e testes: fica só nesta máquina
+_zumbis/

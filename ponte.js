@@ -110,6 +110,8 @@
   }
 
   (async function ciclo() {
+    // (nos zumbis, as imagens do visual realista ainda estão sendo lidas: a primeira que a iA pedir já sai completa)
+    if (window.zumbisProntos && window.zumbisProntos.espera) await Promise.race([window.zumbisProntos.espera, pausa(6000)]);
     const perdeu = () => avisar('Esta aba saiu do jogo: uma aba mais nova assumiu.\nA iA está jogando lá. Recarregue (F5) para trazer o jogo para cá.', true);
     // (403: esta aba não tem a credencial que o servidor dá ao navegador que ele abre — por exemplo, a página veio da memória do navegador)
     const semPermissao = () => avisar('Esta aba não tem a permissão do servidor do jogo.\nUse a aba que o servidor abriu, ou feche o servidor e ligue de novo.', true);

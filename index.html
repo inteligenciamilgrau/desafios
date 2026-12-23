@@ -379,6 +379,13 @@ I R H G Esc</div>
 <script src="vendor/three.min.js"></script>
 <script src="gravacao.js"></script>
 <script src="espaco.js"></script>
+<script>
+// O visual realista dos zumbis (as imagens e os corpos são uns 9 MB): só nos desafios 8 e 9, e não com ?visual=simples.
+{
+  const p = new URLSearchParams(location.search);
+  if (/^[89]$/.test(p.get('desafio') || '') && p.get('visual') !== 'simples') document.write('<script src="zumbis-arte.js"><\/script><script src="zumbis.js"><\/script>');
+}
+</script>
 <script src="jogo.js"></script>
 <script src="arena.js"></script>
 <script src="ponte.js"></script>

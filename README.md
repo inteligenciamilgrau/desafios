@@ -374,8 +374,8 @@ No Desafio M há uma chamada de cada jogador em andamento ao mesmo tempo: a pág
 Desenhar a cena custa caro, e a página não a redesenha a cada quadro da tela (numa tela de 165 Hz seriam 165 desenhos por segundo, com a placa de vídeo trabalhando sem parar para mostrar uma cena parada enquanto a iA pensa). Ela desenha no ritmo que a cena pede:
 
 - **Alguma coisa se mexe** (um botão acabou de ser apertado, quem voa está mexendo a câmera, os zumbis estão andando, o carro está em viagem): até 60 desenhos por segundo.
-- **Só a vida de fundo** (as pessoas respirando, a praça, a água, a chuva): 30 por segundo. Na cidade, nesse ritmo, as sombras são refeitas 5 vezes por segundo.
-- **Nada muda** (o quarto do espelho, o quebra-cabeça ou o campo dos zumbis esperando a iA): 2 por segundo, só por garantia.
+- **Só a vida de fundo** (as pessoas respirando, a praça, a água, a chuva; nos zumbis, a névoa e o capim ao vento): 30 por segundo. Na cidade, nesse ritmo, as sombras são refeitas 5 vezes por segundo.
+- **Nada muda** (o quarto do espelho, o quebra-cabeça ou, no visual simples, o campo dos zumbis esperando a iA): 2 por segundo, só por garantia.
 - **Na quadra:** até 60 com os dois jogadores em campo, e 30 enquanto ela espera jogador.
 
 Um botão, uma tecla ou um clique acordam o desenho na hora. Nada disso muda o jogo nem a imagem que a iA recebe, que é desenhada no momento em que ela pede. Para desenhar a cada quadro da tela, como era antes, acrescente `?desenho=livre` ao endereço da página (ou `&desenho=livre`, se o endereço já tiver um `?`).
@@ -431,7 +431,7 @@ No Desafio M, cada jogador entra ao apertar a sua primeira tecla, e a partida s�
 - **A página do jogo tem uma chave no endereço** (32 letras ao acaso, guardadas em `%LOCALAPPDATA%\espelho-jogo\chave.txt`, fora da pasta do projeto). Sem ela não se chega à página, aos arquivos do jogo nem à ponte: quem só conhece o endereço do MCP não lê o código nem consegue se passar pela página. Para trocar a chave, apague esse arquivo e ligue o servidor de novo.
 - **E a chave sozinha não basta:** veja [A credencial da página](#a-credencial-da-página), logo abaixo.
 - Páginas de outros sites abertas no navegador não conseguem falar com o servidor: ele recusa pedidos com `Origin` de fora e com `Host` diferente de `localhost`/`127.0.0.1`.
-- O servidor só entrega os sete arquivos do jogo (`index.html`, `replays.html`, `jogo.js`, `arena.js`, `ponte.js`, `gravacao.js`, `vendor/three.min.js`), e só no endereço com a chave. Qualquer outro caminho devolve 404.
+- O servidor só entrega os dez arquivos do jogo (`index.html`, `replays.html`, `jogo.js`, `espaco.js`, `zumbis.js`, `zumbis-arte.js`, `arena.js`, `ponte.js`, `gravacao.js`, `vendor/three.min.js`), e só no endereço com a chave. Qualquer outro caminho devolve 404.
 - **As gravações** também ficam atrás da chave: só a página do jogo guarda, lista, lê e apaga. O servidor grava em `%LOCALAPPDATA%\espelho-jogo\partidas` (outra pasta: `servidor.ps1 -Gravacoes <pasta>`), num arquivo cujo nome ele mesmo confere (data, hora e seis letras; nada do que a página manda vira caminho), de no máximo 1 MB, e guarda só as 300 mais novas. Uma gravação é texto: nomes de guerra, modelos, botões, intenções e falas das iAs. Ao tocá-la, a página trata tudo isso como dado e escreve como texto, do mesmo jeito que ao vivo. Uma iA com acesso ao disco consegue ler essa pasta, e ali estão as partidas anteriores.
 - `iniciar-mcp.bat` usa `-ExecutionPolicy Bypass` só para rodar o `servidor.ps1` desta pasta; não muda a configuração do Windows.
 
@@ -457,6 +457,8 @@ Para usar outra porta: `iniciar-mcp.bat -Porta 8766`.
 | `index.html` | A página do jogo |
 | `jogo.js` | O jogo dos Desafios 1 a 9: as salas, a cidade, o quebra-cabeça, os zumbis, as missões, o robô, as regras, os botões e o desenho |
 | `espaco.js` | O Desafio 10, a missão à Lua: os modelos (o foguete, a base de lançamento, a nave, o módulo lunar, o rover, a Terra, a Lua), o mundo e as regras das três etapas. O `jogo.js` o chama nos pontos em que cada desafio é diferente |
+| `zumbis.js` | O visual realista dos Desafios 8 e 9: os corpos e o andar dos zumbis, o campo, as luzes, a pistola, as construções e o acabamento da imagem. Não tem regra nenhuma: elas continuam em `jogo.js` |
+| `zumbis-arte.js` | As imagens e os corpos que o `zumbis.js` usa, embutidos em texto (9 MB). É um arquivo gerado; só é carregado nos Desafios 8 e 9 |
 | `arena.js` | Galinha Pong (Desafios M e T): a quadra, os dois robôs, os objetos e as rodadas |
 | `ponte.js` | Liga a página ao servidor |
 | `gravacao.js` | Grava as partidas e toca as gravadas (o painel de quem assiste) |
@@ -675,7 +677,7 @@ Na página, na tela cheia, a lista de teclas começa guardada (o `H` a mostra) e
 
 ### Desafio 8: os zumbis
 
-Um jogo de tiro em primeira pessoa. O robô fica parado no meio de um campo, de noite, numa laje redonda, com um lampião em cima. Os zumbis vêm andando para ele, lá de longe (32 metros), cada um mais depressa que o anterior. **Nenhum pode encostar nele:** se um encosta, o jogo acaba. O que conta é quantos zumbis a iA derruba.
+Um jogo de tiro em primeira pessoa. O robô fica parado no meio de um campo, de noite, numa laje redonda, com uma pistola que tem uma lanterna. Os zumbis vêm andando para ele, lá de longe (32 metros), cada um mais depressa que o anterior. **Nenhum pode encostar nele:** se um encosta, o jogo acaba. O que conta é quantos zumbis a iA derruba.
 
 - **`A` e `D`** viram 45° para a esquerda e para a direita, e cada giro leva meio segundo (veja abaixo). O robô não anda: `W`, `S`, `Q` e `E` não fazem nada, e `TAB` e `T` também não.
 - **`ESPACO`** atira para onde o robô está olhando (a mira fica no meio da imagem). O tiro derruba o zumbi mais próximo que estiver bem na frente, a qualquer distância. Cada tiro gasta uma bala, acerte ou não.
@@ -714,6 +716,13 @@ Esses números estão todos juntos no começo do bloco dos zumbis, em `jogo.js` 
 **Para quem assiste, dá para ouvir os zumbis chegando** (com o som ligado: tecla `O`): cada pisada, mais alta quanto mais perto ele está, e um gemido de tempos em tempos, que vira rosnado dos 7,5 metros para dentro. Há também o som do tiro, do gatilho sem bala, da recarga e da queda de cada zumbi. A iA não ouve nada: só recebe a imagem.
 
 No replay o tempo é o de verdade — os zumbis andam entre um botão e o outro, como andaram na partida —, e a hora em que um zumbi encostou faz parte da gravação. As velocidades do painel (2×, 4×) valem.
+
+**O visual.** Os Desafios 8 e 9 têm um visual realista: os zumbis são pessoas de corpo inteiro (um velho, um operário, uma mulher e um rapaz, cada um em três tons), com esqueleto, que mancam, estendem os braços quando chegam perto e, com o tiro, caem e ficam 13 segundos no chão. O campo tem lua, nuvens, névoa rente ao chão, capim ao vento e mata em volta, e quem ilumina é a lanterna presa na pistola que o robô segura.
+
+- **É só o desenho.** As regras, o mapa, as respostas e o que cada botão faz são os mesmos, e as gravações de antes continuam tocando, agora com o visual novo.
+- **O desenho antigo, de blocos,** continua disponível: acrescente `&visual=simples` ao endereço da página. Ele é mais leve, e é também o que aparece se o `zumbis-arte.js` não estiver na pasta.
+- **Num computador fraco** a imagem de quem assiste diminui sozinha, até o desenho caber no tempo. A imagem que a iA recebe tem sempre o mesmo tamanho e a mesma qualidade.
+- **De onde veio a arte.** Os corpos foram montados com o MakeHuman (MPFB, no Blender), que é de domínio público (CC0). As peles, as roupas, o céu, o chão e as outras texturas foram geradas por iA e projetadas nos corpos. O resto (as árvores, as lápides, as construções, a pistola) é desenhado pelo próprio `zumbis.js`.
 
 ### Desafio 9: as missões
 

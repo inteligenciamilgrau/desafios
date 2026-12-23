@@ -63,6 +63,8 @@ $ARQUIVOS = @{
   '/index.html'          = 'index.html', 'text/html; charset=utf-8'
   '/jogo.js'             = 'jogo.js', 'text/javascript; charset=utf-8'
   '/espaco.js'           = 'espaco.js', 'text/javascript; charset=utf-8'
+  '/zumbis.js'           = 'zumbis.js', 'text/javascript; charset=utf-8'
+  '/zumbis-arte.js'      = 'zumbis-arte.js', 'text/javascript; charset=utf-8'
   '/arena.js'            = 'arena.js', 'text/javascript; charset=utf-8'
   '/ponte.js'            = 'ponte.js', 'text/javascript; charset=utf-8'
   '/gravacao.js'         = 'gravacao.js', 'text/javascript; charset=utf-8'
@@ -107,10 +109,10 @@ $NOME_DO_COOKIE = 'espelho_pagina'
 # O que quem chega sem a credencial ve (um navegador que o servidor nao abriu).
 $PAGINA_RECUSADA = $utf8.GetBytes('<!doctype html><meta charset="utf-8"><title>Jogo</title><body style="font:16px system-ui,sans-serif;margin:40px;max-width:560px"><h3>Esta p&aacute;gina s&oacute; abre no navegador que o servidor do jogo abriu.</h3><p>Feche a janela do servidor e ligue de novo (iniciar-mcp.bat): ele abre a p&aacute;gina do jogo sozinho.</p></body>')
 # Os arquivos do projeto, pelo nome: pedir um deles fora do endereco da pagina tambem e um alerta.
-$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'espaco.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
+$NOMES_DO_PROJETO = 'index.html', 'jogo.js', 'espaco.js', 'zumbis.js', 'zumbis-arte.js', 'arena.js', 'ponte.js', 'gravacao.js', 'replays.html', 'three.min.js', 'ferramentas.json', 'servidor.ps1', 'README.md', 'iniciar-mcp.bat'
 $LIMITE_CONEXOES = 500    # quantas iAs diferentes o servidor guarda de memoria
 $HOSTS = "localhost:$Porta", "127.0.0.1:$Porta"      # os unicos nomes pelos quais o servidor atende
-$LIMITE_CORPO = 8MB       # maior pedido aceito (um frame em PNG tem menos de 1 MB)
+$LIMITE_CORPO = 8MB       # maior pedido aceito (um frame em PNG tem por volta de 1 MB)
 $ESPERA_COMANDO = 10      # segundos que uma chamada da iA espera a pagina vir busca-la
 $ESPERA_RESPOSTA = 45     # segundos que a pagina tem para terminar um comando (no desafio M, a rodada inteira)
 $ESPERA_SONDAGEM = 20     # segundos que a pagina fica pendurada esperando um comando
