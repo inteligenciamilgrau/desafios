@@ -3482,6 +3482,7 @@
   }
   marcarSom();
   window.addEventListener('pointerdown', ligarSom, true);
+  ligarSom();                                   // (uma partida nova recarrega a página: quem já clicou nela antes não precisa clicar outra vez; sem clique nenhum, o som espera o primeiro)
   window.addEventListener('keydown', ligarSom, true);
   document.addEventListener('visibilitychange', () => {     // aba escondida: a música para, em vez de engasgar
     if (!som.kit) return;

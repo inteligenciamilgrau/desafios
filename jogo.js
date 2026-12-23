@@ -356,6 +356,7 @@
       } catch (e) { ctx = null; }
     }
     for (const tipo of ['pointerdown', 'keydown']) window.addEventListener(tipo, acordar, { capture: true, passive: true });
+    acordar();                                 // (começar de novo, pelo MCP ou pelo R, recarrega a página: quem já clicou nela antes não precisa clicar outra vez. Sem clique nenhum, o navegador deixa o som parado, à espera do primeiro)
     const tocando = () => ligado && ctx && ctx.state === 'running';
     // quanto se ouve, de onde está quem ouve, de um som que acontece em `onde`
     const perto = (onde, alcance) => onde ? Math.max(0, 1 - Math.hypot(onde.x - ouvinte.x, onde.z - ouvinte.z) / alcance) ** 2 : 1;
