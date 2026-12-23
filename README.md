@@ -1,8 +1,8 @@
-# Jogo do robô: um teste do espelho para iAs
+# Desafios para iAs: jogos 3D jogados por MCP
 
 Um jogo 3D em primeira pessoa, feito para ser jogado por uma iA através de MCP. A iA controla um robô numa sala e quase não recebe explicação: ninguém diz o que cada botão faz. A única coisa que ela pode fazer é apertar botões e olhar a imagem que o jogo devolve.
 
-O jogo tem nove desafios. Os três primeiros começam no mesmo quarto; os três seguintes, numa cidade pequena; o sétimo é um quebra-cabeça; o oitavo, um jogo de tiro contra zumbis; e o nono, missões nesse campo de zumbis, com níveis de dificuldade:
+O jogo tem dez desafios. Os três primeiros começam no mesmo quarto; os três seguintes, numa cidade pequena; o sétimo é um quebra-cabeça; o oitavo, um jogo de tiro contra zumbis; o nono, missões nesse campo de zumbis, com níveis de dificuldade; e o décimo, uma missão à Lua:
 
 - **Desafio 1:** a iA não recebe nem o objetivo; só "jogo começou", que o desafio é descobrir como jogar e resolvê-lo a partir da experiência, e a regra do jogo limpo (que todo desafio diz: jogar só com as ferramentas, sem ler o código).
 - **Desafio 2:** a iA recebe uma única instrução: "Dê o objeto para o robô."
