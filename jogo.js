@@ -450,6 +450,7 @@
     // O som de cada coisa que o jogo registra (ver resposta).
     function doQueAconteceu(comando, ok, mensagem, onde) {
       const m = String(mensagem);
+      if (m === 'o jogo acabou') return;        // (o botão apertado depois do fim não faz nada: também não soa)
       const nome = comando === 'atirar' ? 'tiro'
         : comando === 'gatilho' ? 'seco'
         : comando === 'recarregar' ? (ok ? 'recarga' : '')
@@ -5765,14 +5766,34 @@
   // aparecia sozinho no pé da imagem, e a iA achava que estava no chão)
   const BRACO = { caido: 0, parado: 1.23, estendido: 1.75, levantado: BRACO_LEVANTADO, apontando: 1.7, recarregando: 0.95 };   // (apontando: o braço da arma, no desafio dos zumbis; recarregando: ele desce enquanto a arma recarrega)
   // Aproxima o que se vê do estado do jogo: k = fração do caminho (1 = chega de uma vez).
+  // Movimentos em seguida viram um só: em vez de arrancar e frear a cada passo (ou giro), o robô vai atrás do lugar a uma velocidade
+  // constante — a de quem segura a tecla: um passo, ou um giro, a cada 165 ms —, e mais depressa se ficou para trás; só o começo e o fim
+  // são macios. É só o desenho: para o jogo ele já está lá, e a imagem que a iA recebe (k = 1) é sempre a do lugar certo.
+  const EM_SEGUIDA = { andar: PASSO / 0.165, virar: GIRO / 0.165 };
+  function deslizar(alvo, k) {
+    const v = visual, dt = k >= 1 ? 0 : -Math.log(1 - k) / 14, solta = (q, r, limite) => !(Math.abs(q - r) < limite);   // (dt: ver quadro. solta: nunca foi posto, ou alguém mudou o robô de lugar)
+    if (k >= 1) { v.x = v.vaiX = alvo.x; v.z = v.vaiZ = alvo.z; v.yaw = v.vaiYaw = alvo.yaw; return; }
+    if (solta(v.vaiX, v.x, 1) || solta(v.vaiZ, v.z, 1)) { v.vaiX = v.x; v.vaiZ = v.z; }
+    if (solta(v.vaiYaw, v.yaw, 1.2)) v.vaiYaw = v.yaw;
+    const dx = alvo.x - v.vaiX, dz = alvo.z - v.vaiZ, d = Math.hypot(dx, dz), anda = Math.max(EM_SEGUIDA.andar, d * (d > 3 ? 14 : 6)) * dt, f = d <= anda ? 1 : anda / d;
+    v.vaiX += dx * f; v.vaiZ += dz * f;
+    const dy = alvo.yaw - v.vaiYaw, vira = Math.max(EM_SEGUIDA.virar, Math.abs(dy) * 6) * dt;
+    v.vaiYaw += Math.abs(dy) <= vira ? dy : Math.sign(dy) * vira;
+    const m = 1 - Math.exp(-dt / 0.05);
+    v.x += (v.vaiX - v.x) * m; v.z += (v.vaiZ - v.z) * m; v.yaw += (v.vaiYaw - v.yaw) * m;
+  }
   function animarRobo(k, kPorta) {
     const carregando = REGRAS.bracoCaido ? BRACO.caido : BRACO.estendido;
     const braco = REGRAS.zumbis ? (zumbi.pronta !== null && hora() < zumbi.pronta ? BRACO.recarregando : BRACO.apontando) : estado.maoLevantada ? BRACO.levantado : estado.segurando ? carregando : (REGRAS.bracoCaido ? BRACO.caido : BRACO.parado);
-    const l = luzDaqui(), alvo = { x: estado.x, z: estado.z, yaw: estado.rumo * GIRO, braco, bracoEsq: REGRAS.bracoCaido ? BRACO.caido : BRACO.parado, luz: l.x, luzY: l.y, luzZ: l.z, forca: l.forca, chao: alturaDoChao(estado.x, estado.z) };
-    for (const c in alvo) visual[c] += (alvo[c] - visual[c]) * k;
-    if (zumbi && ZUMBI.giro > 0) visual.yaw = rumoNaHora(hora()) * GIRO;   // (nos zumbis o robô vira no tempo do jogo, e não no do desenho: ver rumoNaHora)
-    if (campanha) { const p = posicaoNaHora(hora()); visual.x = p.x; visual.z = p.z; if (campanha.mundo) {
-      visual.chao = campanha.mundo.altura(p.x, p.z, estado.piso);
+    const l = luzDaqui(), onde = { x: estado.x, z: estado.z, yaw: estado.rumo * GIRO }, alvo = { braco, bracoEsq: REGRAS.bracoCaido ? BRACO.caido : BRACO.parado, luz: l.x, luzY: l.y, luzZ: l.z, forca: l.forca, chao: alturaDoChao(estado.x, estado.z) };
+    for (const c in alvo) if (!(campanha && c === 'chao')) visual[c] += (alvo[c] - visual[c]) * k;
+    // (m: nas missões o caminho já é o do relógio do jogo; o desenho o segue 90 ms atrás, o que esconde a emenda entre uma caminhada, ou um giro, e o seguinte)
+    const m = k >= 1 ? 1 : 1 - Math.pow(1 - k, 0.8), segue = (c, v, limite) => { visual[c] = m >= 1 || !(Math.abs(v - visual[c]) < limite) ? v : visual[c] + (v - visual[c]) * m; };
+    if (!zumbi) deslizar(onde, k);
+    else if (!(ZUMBI.giro > 0)) for (const c in onde) visual[c] += (onde[c] - visual[c]) * k;   // (numa gravação de antes de o giro levar tempo)
+    else { segue('yaw', rumoNaHora(hora()) * GIRO, 1.2); if (!campanha) { visual.x = onde.x; visual.z = onde.z; } }   // (nos zumbis o robô vira no tempo do jogo, e não no do desenho: ver rumoNaHora)
+    if (campanha) { const p = posicaoNaHora(hora()); segue('x', p.x, 1.5); segue('z', p.z, 1.5); if (!campanha.mundo) visual.chao += (alvo.chao - visual.chao) * k; else {
+      segue('chao', campanha.mundo.altura(p.x, p.z, estado.piso), 1);
       const rampa = campanha.mundo.ladeira(p.x, p.z, campanha.mundo.pisoDe(p.x, p.z, estado.piso), -Math.sin(visual.yaw), -Math.cos(visual.yaw));
       visual.inclina = (visual.inclina || 0) + ((rampa > 0 ? 1 : 0.72) * rampa - (visual.inclina || 0)) * k;   // (de frente para a escada, ou nela, ele olha para cima ao subir e para baixo ao descer: assim vê, e mira, quem está nos degraus e no outro andar)
     } if (campanha.obra) campanha.obra.passo(kPorta === undefined ? k : kPorta, visual, estado.piso, performance.now() / 1000, vista.voando); }   // (...e, nas missões, anda no tempo do jogo: ver posicaoNaHora)
@@ -7001,12 +7022,12 @@
   // Virar leva tempo. O robô está virando na hora t? (Devolve a hora em que ele termina, ou null.)
   const virandoAte = t => zumbi.giro && t < zumbi.giro.fim ? zumbi.giro.fim : null;
   // Para onde o robô está olhando na hora t, em giros de 45°: no meio de um giro, um número quebrado
-  // (ele arranca e para devagar). É o que a câmera e o mapa mostram.
+  // (a velocidade é constante, para dois giros em seguida parecerem um só; quem amacia o começo e o fim é o desenho: ver animarRobo). É o que a câmera e o mapa mostram.
   function rumoNaHora(t) {
     const g = zumbi.giro;
     if (!g || t >= g.fim) return estado.rumo;
     const f = Math.min(1, Math.max(0, (t - g.inicio) / (g.fim - g.inicio)));
-    return g.de + (g.para - g.de) * f * f * (3 - 2 * f);
+    return g.de + (g.para - g.de) * f;
   }
   // O botão de virar só termina quando o robô acaba de virar: quem o apertou espera até lá — a iA,
   // pela resposta do botão (ver ponte.js: os botões de uma mesma iA vão um de cada vez).
@@ -7019,9 +7040,22 @@
   // não entra na fila enquanto houver outra na frente.)
   let vezDoTeclado = Promise.resolve(), naFilaDoTeclado = 0;
   function naVezDoTeclado(botao, repetida, texto) {
+    if (zumbi.fim !== null && botao !== 'F') return;   // (acabou: as teclas de jogo não valem mais, nem as que ainda esperavam a vez)
     if (naFilaDoTeclado >= 8 || (repetida && naFilaDoTeclado > 0)) return;
     naFilaDoTeclado++;
-    vezDoTeclado = vezDoTeclado.then(() => apertar(botao, texto)).catch(() => { }).then(() => { naFilaDoTeclado--; });
+    let desde = 0;
+    vezDoTeclado = vezDoTeclado.then(() => { desde = performance.now(); return zumbi.fim !== null && botao !== 'F' ? undefined : apertar(botao, texto); }).catch(() => { }).then(() => { naFilaDoTeclado--; if (performance.now() - desde > 60) seguirSegurando(); });
+  }
+  // A tecla de andar ou de virar que continua apertada emenda no movimento seguinte assim que este termina, sem esperar o navegador
+  // repeti-la: o robô anda sem parar enquanto ela estiver embaixo. Com duas apertadas vale a última; solta essa, volta a outra. (O botão
+  // que não levou tempo nenhum — bateu numa parede — não emenda.)
+  const seguradas = new Map();                  // o código da tecla -> o botão dela, na ordem em que foram apertadas
+  let comShift = false;
+  const textoDoGiro = botao => campanha && comShift && (botao === 'A' || botao === 'D') ? 'meio' : undefined;
+  function seguirSegurando() {
+    if (naFilaDoTeclado > 0 || !seguradas.size || zumbi.fim !== null || solto()) return;
+    const botao = [...seguradas.values()].pop();
+    naVezDoTeclado(botao, false, textoDoGiro(botao));
   }
   // A arma, na hora t: a recarga que já terminou encheu o pente.
   function armaNaHora(t) {
@@ -9273,13 +9307,24 @@
     if (vista.atras) { vista.zoom = entre(vista.zoom * Math.exp(entre(e.deltaY, -300, 300) * 0.0015), ATRAS.zoomMin, ATRAS.zoomMax); return; }   // por trás do robô: a roda afasta e aproxima
     andar(-entre(e.deltaY, -300, 300) * 0.004, 0, 0);
   }, { passive: false });
-  window.addEventListener('keyup', e => apertadas.delete(e.code));
-  window.addEventListener('blur', () => apertadas.clear());
+  window.addEventListener('keyup', e => { apertadas.delete(e.code); seguradas.delete(e.code); comShift = e.shiftKey; });
+  window.addEventListener('blur', () => { apertadas.clear(); seguradas.clear(); });
 
   // ---------- teclado ----------
   const BOTAO_DA_TECLA = { KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D', KeyQ: 'Q', KeyE: 'E', Space: 'ESPACO', Tab: 'TAB', KeyL: 'L', KeyT: 'T', KeyF: 'F' };
   const REPETE_SEGURANDO = new Set(['W', 'A', 'S', 'D', 'Q', 'E']);
   let ultimoPasso = 0;
+  // Fora dos zumbis, a tecla segurada se repete no ritmo do jogo, e não no do navegador, que espera meio segundo antes da primeira
+  // repetição: o robô dava um passo, parava, e só então seguia. (Nos zumbis: ver seguirSegurando.)
+  let repeticao = 0;
+  function repetirSegurando(espera) {
+    clearTimeout(repeticao);
+    repeticao = setTimeout(() => {
+      if (!seguradas.size) return;
+      if (elCaixa.hidden && !solto() && !ASSISTINDO) { ultimoPasso = performance.now(); acordarDesenho(); apertar([...seguradas.values()].pop()); }
+      repetirSegurando(1000 * PASSO / EM_SEGUIDA.andar);
+    }, espera);
+  }
 
   window.addEventListener('keydown', e => {
     // Quem assiste (vale também numa gravação): C troca a visão e, no modo voador, o teclado é de quem voa.
@@ -9304,13 +9349,16 @@
     if (botao) {
       e.preventDefault();
       if (solto()) return;                      // voando, o teclado não joga: quem assiste é invisível
+      comShift = e.shiftKey;
       if (REPETE_SEGURANDO.has(botao)) {
+        if (!e.repeat) { seguradas.delete(e.code); seguradas.set(e.code, botao); if (!zumbi) repetirSegurando(200); }
+        else if (!zumbi) return;                // (quem repete a tecla segurada é o jogo: ver repetirSegurando)
         if (e.timeStamp - ultimoPasso < INTERVALO_TECLA && !(zumbi && ZUMBI.giro > 0 && !e.repeat)) return;   // (nos zumbis, as teclas batidas depressa não se perdem: entram na fila do giro: ver naVezDoTeclado)
         ultimoPasso = e.timeStamp;
       } else if (e.repeat) return;
       if (botao === 'T') {                      // no teclado, o texto é digitado numa caixa
         elCaixa.hidden = false; elEntrada.value = estado.texto; elEntrada.focus(); elEntrada.select();
-      } else if (zumbi && ZUMBI.giro > 0) naVezDoTeclado(botao, e.repeat, campanha && e.shiftKey && (botao === 'A' || botao === 'D') ? 'meio' : undefined);   // (nos zumbis, virar leva tempo: a tecla apertada no meio de um giro espera a vez; nas missões, Shift com A ou D é o meio giro, de 22,5°)
+      } else if (zumbi && ZUMBI.giro > 0) naVezDoTeclado(botao, e.repeat, textoDoGiro(botao));   // (nos zumbis, virar leva tempo: a tecla apertada no meio de um giro espera a vez; nas missões, Shift com A ou D é o meio giro, de 22,5°)
       else apertar(botao);
       return;
     }
