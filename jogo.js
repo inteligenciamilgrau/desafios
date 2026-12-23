@@ -6298,7 +6298,7 @@
   // embaixo as da página. Continua dizendo só quais existem, não o que cada uma faz.
   elAjuda.textContent = '';
   // (No modo voador as teclas do jogo dão lugar às de quem voa, que não são do jogo e por isso vêm explicadas: ver "o modo voador".)
-  for (const [classe, fileiras, dica] of [['do-jogo', REGRAS.missoes ? [['Q', 'W', 'E'], ['A', 'S', 'D'], ['Espaço', 'L', 'F']] : REGRAS.zumbis ? [['A', 'D'], ['Espaço', 'L', 'F']] : REGRAS.quebraCabeca ? [['Espaço', 'Tab'], ['L', 'F', 'X']] : [REGRAS.passoDeLado ? ['Q', 'W', 'E'] : ['W'], ['A', 'S', 'D'], ['Espaço', 'Tab'], ['L', 'T', 'F']]],   // (no quebra-cabeça o X desiste, e o T não serve para nada)
+  for (const [classe, fileiras, dica] of [['do-jogo', REGRAS.missoes ? [['Q', 'W', 'E'], ['A', 'S', 'D'], ['Espaço', 'L', 'F']] : REGRAS.zumbis ? [['A', 'D'], ['Espaço', 'L', 'F']] : REGRAS.quebraCabeca ? [['Espaço', 'Tab'], ['L', 'F', 'X']] : [REGRAS.passoDeLado ? ['Q', 'W', 'E'] : ['W'], ['A', 'S', 'D'], ['Espaço', 'Tab'], ['L', 'T', 'F']], REGRAS.missoes ? 'Shift + A ou D: meio giro' : ''],   // (no quebra-cabeça o X desiste, e o T não serve para nada)
     ['do-voador', [['Q', 'W', 'E'], ['A', 'S', 'D'], ['Shift', 'Z', 'Esc']], 'W A S D voam · Q e E descem e sobem · Shift corre · Z vai até o robô · um clique prende o mouse, que passa a virar a câmera · Esc solta'],
     ['da-pagina', [['H', 'Esc', 'R', 'C', 'B'], ['O', 'G', 'I'].concat(REGRAS.vila ? ['N', 'P'] : [])].concat(REGRAS.missoes ? [[',', '.', '-', '+']] : REGRAS.espaco ? [[',', '.']] : [])]]) {   // (no desafio 10, a vírgula e o ponto recomeçam na etapa anterior e na seguinte)
       // (nas missões, as quatro últimas teclas recomeçam em outra missão — a vírgula e o ponto — ou em outro nível — o - e o +)
@@ -7017,10 +7017,10 @@
   // giro espera o robô acabar de virar, em vez de se perder. (Até oito esperando; a tecla segurada
   // não entra na fila enquanto houver outra na frente.)
   let vezDoTeclado = Promise.resolve(), naFilaDoTeclado = 0;
-  function naVezDoTeclado(botao, repetida) {
+  function naVezDoTeclado(botao, repetida, texto) {
     if (naFilaDoTeclado >= 8 || (repetida && naFilaDoTeclado > 0)) return;
     naFilaDoTeclado++;
-    vezDoTeclado = vezDoTeclado.then(() => apertar(botao)).catch(() => { }).then(() => { naFilaDoTeclado--; });
+    vezDoTeclado = vezDoTeclado.then(() => apertar(botao, texto)).catch(() => { }).then(() => { naFilaDoTeclado--; });
   }
   // A arma, na hora t: a recarga que já terminou encheu o pente.
   function armaNaHora(t) {
@@ -9309,7 +9309,7 @@
       } else if (e.repeat) return;
       if (botao === 'T') {                      // no teclado, o texto é digitado numa caixa
         elCaixa.hidden = false; elEntrada.value = estado.texto; elEntrada.focus(); elEntrada.select();
-      } else if (zumbi && ZUMBI.giro > 0) naVezDoTeclado(botao, e.repeat);   // (nos zumbis, virar leva tempo: a tecla apertada no meio de um giro espera a vez)
+      } else if (zumbi && ZUMBI.giro > 0) naVezDoTeclado(botao, e.repeat, campanha && e.shiftKey && (botao === 'A' || botao === 'D') ? 'meio' : undefined);   // (nos zumbis, virar leva tempo: a tecla apertada no meio de um giro espera a vez; nas missões, Shift com A ou D é o meio giro, de 22,5°)
       else apertar(botao);
       return;
     }
