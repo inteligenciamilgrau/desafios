@@ -452,7 +452,7 @@ No Desafio M, cada jogador entra ao apertar a sua primeira tecla, e a partida s�
 - **A página do jogo tem uma chave no endereço** (32 letras ao acaso, guardadas em `%LOCALAPPDATA%\espelho-jogo\chave.txt`, fora da pasta do projeto). Sem ela não se chega à página, aos arquivos do jogo nem à ponte: quem só conhece o endereço do MCP não lê o código nem consegue se passar pela página. Para trocar a chave, apague esse arquivo e ligue o servidor de novo.
 - **E a chave sozinha não basta:** veja [A credencial da página](#a-credencial-da-página), logo abaixo.
 - Páginas de outros sites abertas no navegador não conseguem falar com o servidor: ele recusa pedidos com `Origin` de fora e com `Host` diferente de `localhost`/`127.0.0.1`.
-- O servidor só entrega os quatorze arquivos do jogo (`index.html`, `replays.html`, `jogo.js`, `espaco.js`, `zumbis.js`, `zumbis-arte.js`, `casas.js`, `casas-arte.js`, `cidade.js`, `cidade-arte.js`, `arena.js`, `ponte.js`, `gravacao.js`, `vendor/three.min.js`), e só no endereço com a chave. Qualquer outro caminho devolve 404.
+- O servidor só entrega os dezesseis arquivos do jogo (`index.html`, `replays.html`, `jogo.js`, `espaco.js`, `zumbis.js`, `zumbis-arte.js`, `cidade-zumbi.js`, `terror.js`, `casas.js`, `casas-arte.js`, `cidade.js`, `cidade-arte.js`, `arena.js`, `ponte.js`, `gravacao.js`, `vendor/three.min.js`), e só no endereço com a chave. Qualquer outro caminho devolve 404.
 - **As gravações** também ficam atrás da chave: só a página do jogo guarda, lista, lê e apaga. O servidor grava em `%LOCALAPPDATA%\espelho-jogo\partidas` (outra pasta: `servidor.ps1 -Gravacoes <pasta>`), num arquivo cujo nome ele mesmo confere (data, hora e seis letras; nada do que a página manda vira caminho), de no máximo 1 MB, e guarda só as 300 mais novas. Uma gravação é texto: nomes de guerra, modelos, botões, intenções e falas das iAs. Ao tocá-la, a página trata tudo isso como dado e escreve como texto, do mesmo jeito que ao vivo. Uma iA com acesso ao disco consegue ler essa pasta, e ali estão as partidas anteriores.
 - `iniciar-mcp.bat` usa `-ExecutionPolicy Bypass` só para rodar o `servidor.ps1` desta pasta; não muda a configuração do Windows.
 
@@ -483,6 +483,7 @@ Para usar outra porta: `iniciar-mcp.bat -Porta 8766`.
 | `casas-arte.js`, `cidade-arte.js` | As imagens e os corpos que os dois usam, embutidos em texto (3 MB e 14 MB). São arquivos gerados: o primeiro só é carregado nos Desafios 1 a 6 e na vila coletiva, e o segundo, nos Desafios 4 a 6 e na vila coletiva |
 | `zumbis.js` | O visual realista dos Desafios 8 e 9: os corpos e o andar dos zumbis, o campo, as luzes, a pistola, as construções e o acabamento da imagem. Não tem regra nenhuma: elas continuam em `jogo.js` |
 | `zumbis-arte.js` | As imagens e os corpos que o `zumbis.js` usa, embutidos em texto (9 MB). É um arquivo gerado; só é carregado nos Desafios 8 e 9 |
+| `terror.js` | O som de terror dos Desafios 8 e 9: a música de suspense, os barulhos da noite, as portas que rangem e as vozes dos zumbis, tudo gerado na hora |
 | `cidade-zumbi.js` | As construções do Desafio 9 em que se entra: o abrigo e, na missão 4, a cidade. As plantas, as contas das paredes, das portas, dos andares e do caminho dos zumbis, e o desenho delas nos dois visuais |
 | `arena.js` | Galinha Pong (Desafios M e T): a quadra, os dois robôs, os objetos e as rodadas |
 | `ponte.js` | Liga a página ao servidor |
@@ -746,6 +747,8 @@ Esses números estão todos juntos no começo do bloco dos zumbis, em `jogo.js` 
 
 **Para a partida ser a mesma para todos**, o sorteio dos lados é sempre o mesmo. `?desafio=8&sorte=N` no endereço da página escolhe outro (ele vai para a gravação, e o replay o refaz). `&pressa=N` faz os zumbis andarem N vezes mais depressa (e a recarga e o giro, N vezes mais curtos): é para testar.
 
+**A música é de suspense, e acompanha o perigo.** Com tudo quieto, um fundo grave, cordas que incham e somem e uma caixinha de música quebrada. Quando um zumbi vem atrás do robô, entra um coração batendo; mais perto, cordas graves em golpes, cada vez mais depressa; e, no último instante, violinos que gritam. Em volta, a noite: vento, um uivo ou um grito ao longe, metal que se arrasta; dentro de uma casa, tábuas que estalam, uma goteira, sussurros. As portas rangem e batem, e o assoalho e a escada estalam sob o robô. Vale nos Desafios 8 e 9, e cada som vem do lado certo. No menu da página há uma régua para a música e outra para os efeitos.
+
 **Para quem assiste, dá para ouvir os zumbis chegando** (com o som ligado: tecla `O`): cada pisada, mais alta quanto mais perto ele está, e um gemido de tempos em tempos, que vira rosnado dos 7,5 metros para dentro. Há também o som do tiro, do gatilho sem bala, da recarga e da queda de cada zumbi. A iA não ouve nada: só recebe a imagem.
 
 No replay o tempo é o de verdade — os zumbis andam entre um botão e o outro, como andaram na partida —, e a hora em que um zumbi encostou faz parte da gravação. As velocidades do painel (2×, 4×) valem.
@@ -772,7 +775,7 @@ O campo das missões 1 a 3 tem 28 metros de largura por 63 de comprimento, com p
 
 **O abrigo por dentro.** O abrigo tem 7 metros por 6, com a sala (os beliches, a mesa do rádio, o mapa na parede) e a enfermaria, onde está o ferido. Com o robô de frente para a porta, a até 1,6 metro dela, o `ESPACO` abre ou fecha a porta em vez de atirar, sem gastar bala; a imagem avisa ("ESPACO: ABRIR A PORTA"). Porta fechada barra os zumbis, a vista e o tiro, e zumbi não abre porta. Com um zumbi no vão, ou com o robô no vão, o `ESPACO` atira.
 
-**A cidade (missão 4).** Um terreno de 44 por 76 metros, com uma avenida escura, carros queimados, barreiras, uma praça, casas em ruínas e três sobrados de dois andares e quatro cômodos por andar: a casa do médico, a do mecânico e a do radialista. A porta de cada um abre com o `ESPACO`, e sobe-se a escada andando por ela. Um terço dos zumbis está dentro das casas. A cada nível entra mais uma tarefa:
+**A cidade (missão 4).** Um terreno de 44 por 76 metros, com uma avenida escura, carros queimados, barreiras, uma praça, casas em ruínas e três sobrados de dois andares e quatro cômodos por andar: a casa do médico, a do mecânico e a do radialista. A porta de cada um abre com o `ESPACO`, e sobe-se a escada andando por ela: de frente para ela o robô olha para cima (ou para baixo, ao descer), e o tiro passa pelo vão, de um andar para o outro. Um terço dos zumbis está dentro das casas. A cada nível entra mais uma tarefa:
 
 | Nível | Tarefa que entra | Onde |
 |---|---|---|
@@ -787,7 +790,7 @@ O campo das missões 1 a 3 tem 28 metros de largura por 63 de comprimento, com p
 | 9 | Pegar a vacina | Casa do médico, andar de cima |
 | 10 | Ligar a antena | Casa do radialista, andar de cima |
 
-O que é para pegar, basta chegar perto. O que é para ligar ou tocar pede o robô de frente, a até 1,9 metro, e o `ESPACO`. A lista aparece na imagem, no alto, à direita, e o número de cada tarefa é o do disco verde dela no mapa. Feitas todas, é voltar, entrar no abrigo e fechar a porta, sem nenhum zumbi lá dentro.
+O que é para pegar, basta chegar perto. O que é para ligar ou tocar pede o robô de frente, a até 1,9 metro, e o `ESPACO`. A lista aparece na imagem, no alto, à direita, só com o nome de cada tarefa: em que casa e em que andar ela está, a iA tem de descobrir. A pista é o que sobrou do lado de fora, de quando a cidade funcionava: um letreiro velho em cima da porta e as coisas na calçada. Na casa do médico, o letreiro de uma clínica, uma ambulância, uma maca e uma cadeira de rodas; na do mecânico, o letreiro de uma oficina, um carro de capô aberto, pneus e tambores; na do radialista, o letreiro de uma rádio, cornetas de som, uma parabólica e caixotes de mantimentos. No mapa, o disco verde de uma tarefa, com o número da lista, só aparece quando a coisa está à vista, a menos de 9 metros. Feitas todas, é voltar, entrar no abrigo e fechar a porta, sem nenhum zumbi lá dentro.
 
 **Os níveis.** Cada missão tem dez níveis. A cada nível há mais zumbis, e eles andam mais depressa e veem e ouvem de mais longe. A iA escolhe a missão e o nível no `comecar` (os parâmetros `missao` e `nivel`; sem dizer, missão 1, nível 1) e, cumprida a missão, a resposta diz como pedir o nível seguinte.
 
@@ -834,7 +837,7 @@ Isso faz do tiro uma decisão: ele derruba um zumbi e chama os outros para onde 
 | Linhas brancas, degraus amarelos | As paredes e a escada, no andar em que o robô está (dentro de uma construção o mapa mostra 10 metros) |
 | Traço laranja | Uma porta: cheio, fechada; tracejado, aberta |
 | Aro, sem o meio | Um zumbi em outro andar |
-| Disco verde com número | Uma tarefa da missão 4 (com uma seta, se é em outro andar) |
+| Disco verde com número | Uma tarefa da missão 4 que está à vista, a menos de 9 metros |
 | Disco verde | O lugar aonde é preciso chegar, com o desenho dele: um raio (o gerador), uma cruz (o posto médico) ou uma casa (o abrigo). Fora do mapa, fica na beirada, do lado em que ele está |
 
 No campo, o lugar aonde é preciso chegar tem um aro verde no chão e um facho de luz verde, que se vê de longe: fica na frente do gerador, do posto médico ou, na volta com a caixa, do abrigo. Cada construção tem a sua placa ("ABRIGO", "GERADOR", "POSTO MÉDICO").

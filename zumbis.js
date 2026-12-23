@@ -782,7 +782,7 @@
       foco += (perto - foco) * (1 - exp(-entre(t - passoEm, 0, 1) * 7)); passoEm = t;
       const mira = 0.9 + (mistura(1.72, 1.2, suave((foco - 2) / 12)) - 0.9) * 14 / max(1.4, foco - 0.45);
       lanterna.intensity = (4.0 + 5.0 * suave((foco - 5) / 15)) * entre(foco - 0.45, 1.1, 20) ** 0.9;
-      lanterna.target.position.set(visual.x + fx * 14 + lado.x * giro * -0.8, piso + mira - 5.5 * desce + 0.05 * sin(t * 1.5) + 0.7 * k, visual.z + fz * 14);
+      lanterna.target.position.set(visual.x + fx * 14 + lado.x * giro * -0.8, piso + mira + 14 * Math.tan(visual.inclina || 0) - 5.5 * desce + 0.05 * sin(t * 1.5) + 0.7 * k, visual.z + fz * 14);
       lanterna.target.updateMatrixWorld(); poeira.material.uniforms.olho.value.copy(olho); poeira.material.uniforms.frente.value.set(fx, 0, fz);
       // o tiro
       if (tiro && tiro !== ultimoTiro && idade < 1.5) { ultimoTiro = tiro; capsula.userData.de = null; respingos.userData.liga = tiro.acertou || null; fogo.material.rotation = Math.random() * 6.28; }

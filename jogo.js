@@ -332,7 +332,7 @@
   const som = (() => {
     const CHAVE = 'espelho.som', ouvinte = { x: 0, z: 0 }, ultimo = {}, cordas = {};
     const NIVEIS = 'espelho.volumes', nivel = { musica: 0.5, efeitos: 1 }, MUSICA_NO_MAXIMO = 0.3;   // (de 0 a 1, o que as réguas da página dizem; e quanto vale a música com a régua no fim)
-    let ctx = null, saida = null, efeitos = null, ruidoBase = null, ligado = true, violao = null, chuva = null, comeco = 0, batida = 0;
+    let ctx = null, saida = null, efeitos = null, ruidoBase = null, ligado = true, violao = null, chuva = null, comeco = 0, batida = 0, medo = null;
     try { ligado = localStorage.getItem(CHAVE) !== 'desligado'; } catch (e) { }
     try {
       const guardados = JSON.parse(localStorage.getItem(NIVEIS)) || {};
@@ -350,6 +350,7 @@
         ruidoBase = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
         const d = ruidoBase.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        if (window.terror) medo = window.terror.criar({ ctx, saida, efeitos, ruido: ruidoBase });   // (nos desafios dos zumbis: a música e os sons de terror: ver terror.js)
       } catch (e) { ctx = null; }
     }
     for (const tipo of ['pointerdown', 'keydown']) window.addEventListener(tipo, acordar, { capture: true, passive: true });
@@ -435,11 +436,13 @@
     };
     // Toca um efeito. `onde` ({ x, z }): o lugar em que ele acontece, para soar mais baixo de longe.
     function efeito(nome, onde, alcance) {
-      if (!tocando() || !EFEITOS[nome]) return;
+      if (!tocando() || !EFEITOS[nome] && !(medo && medo.sons[nome])) return;
       const v = perto(onde, alcance || 16), t = ctx.currentTime;
       if (v < 0.01 || t - (ultimo[nome] || -1) < 0.06) return;   // (longe demais; ou o mesmo som em seguida: uma gravação que avança de uma vez não vira uma rajada)
       ultimo[nome] = t;
-      EFEITOS[nome](t + 0.005, v);
+      if (!medo || !medo.sons[nome]) return EFEITOS[nome](t + 0.005, v);
+      const dx = onde ? onde.x - ouvinte.x : 0, dz = onde ? onde.z - ouvinte.z : 0, d = Math.hypot(dx, dz);
+      medo.sons[nome](t + 0.005, v, d < 0.3 ? 0 : 0.85 * (dx * Math.cos(ouvinte.yaw || 0) - dz * Math.sin(ouvinte.yaw || 0)) / d);   // (de que lado vem: da esquerda, -1, à direita, 1)
     }
     // O som de cada coisa que o jogo registra (ver resposta).
     function doQueAconteceu(comando, ok, mensagem, onde) {
@@ -592,13 +595,15 @@
       }
       fundos[nome].gain.setTargetAtTime(ligado ? volume * FUNDOS[nome].ganho : 0, ctx.currentTime, 0.3);
     }
+    // A música e a noite dos desafios dos zumbis (ver terror.js). `estado`: { alvo, dentro, fim, parado }.
+    function assustar(como) { if (medo && ctx.state === 'running') medo.passo({ ...como, ligado, volume: nivel.musica }); }
     function alternar() {
       ligado = !ligado;
       try { localStorage.setItem(CHAVE, ligado ? 'ligado' : 'desligado'); } catch (e) { }
       if (ligado) acordar();
       return ligado;
     }
-    return { efeito, doQueAconteceu, musica, chover, fundo, alternar, ajustar, get niveis() { return nivel; }, ouvir(x, z) { ouvinte.x = x; ouvinte.z = z; }, get ligado() { return ligado; }, get batida() { return batida; } };
+    return { efeito, doQueAconteceu, musica, chover, fundo, assustar, alternar, ajustar, get niveis() { return nivel; }, ouvir(x, z, yaw) { ouvinte.x = x; ouvinte.z = z; ouvinte.yaw = yaw; }, get perigo() { return medo ? medo.perigo : null; }, get ligado() { return ligado; }, get batida() { return batida; } };
   })();
 
   // ---------- os espelhos das casas da cidade ----------
@@ -5763,7 +5768,11 @@
     const l = luzDaqui(), alvo = { x: estado.x, z: estado.z, yaw: estado.rumo * GIRO, braco, bracoEsq: REGRAS.bracoCaido ? BRACO.caido : BRACO.parado, luz: l.x, luzY: l.y, luzZ: l.z, forca: l.forca, chao: alturaDoChao(estado.x, estado.z) };
     for (const c in alvo) visual[c] += (alvo[c] - visual[c]) * k;
     if (zumbi && ZUMBI.giro > 0) visual.yaw = rumoNaHora(hora()) * GIRO;   // (nos zumbis o robô vira no tempo do jogo, e não no do desenho: ver rumoNaHora)
-    if (campanha) { const p = posicaoNaHora(hora()); visual.x = p.x; visual.z = p.z; if (campanha.mundo) visual.chao = campanha.mundo.altura(p.x, p.z, estado.piso); if (campanha.obra) campanha.obra.passo(kPorta === undefined ? k : kPorta, visual, estado.piso, performance.now() / 1000, vista.voando); }   // (...e, nas missões, anda no tempo do jogo: ver posicaoNaHora)
+    if (campanha) { const p = posicaoNaHora(hora()); visual.x = p.x; visual.z = p.z; if (campanha.mundo) {
+      visual.chao = campanha.mundo.altura(p.x, p.z, estado.piso);
+      const rampa = campanha.mundo.ladeira(p.x, p.z, campanha.mundo.pisoDe(p.x, p.z, estado.piso), -Math.sin(visual.yaw), -Math.cos(visual.yaw));
+      visual.inclina = (visual.inclina || 0) + ((rampa > 0 ? 1 : 0.72) * rampa - (visual.inclina || 0)) * k;   // (de frente para a escada, ou nela, ele olha para cima ao subir e para baixo ao descer: assim vê, e mira, quem está nos degraus e no outro andar)
+    } if (campanha.obra) campanha.obra.passo(kPorta === undefined ? k : kPorta, visual, estado.piso, performance.now() / 1000, vista.voando); }   // (...e, nas missões, anda no tempo do jogo: ver posicaoNaHora)
     const carro = estado.dirigindo;
     if (carro && carro.viagem) Object.assign(visual, { x: carro.x, z: carro.z, yaw: carro.yaw });   // em viagem, o robô vai exatamente onde o carro está
   }
@@ -5798,11 +5807,19 @@
       p.folha.position.z = Z_PORTA - (LARGURA_PORTA + 0.03) * p.vis;   // corre para dentro da parede
     }
   }
+  // O quanto a música tem de apertar (0 a 1): o zumbi mais perto que vem atrás do robô, e quantos vêm. É só para quem assiste.
+  function perigoDosZumbis() {
+    let perto = 0, quantos = 0;
+    if (campanha) for (const q of campanha.zumbis) { if (q.morreu !== null) continue; const d = ateORobo(q); if (q.caca) { perto = Math.max(perto, 1.12 - d / 15); if (d < 16) quantos++; } else perto = Math.max(perto, 0.4 - d / 28); }
+    else for (const m of zumbi.lista) if (m.morreu === null) { const d = distanciaDoZumbi(m, hora()); perto = Math.max(perto, 1.1 - d / 24); if (d < 14) quantos++; }
+    return Math.max(0, Math.min(1, perto + 0.07 * Math.max(0, quantos - 1)));
+  }
   // Quem ouve é quem assiste: dos olhos do robô ou, no modo voador, de onde a câmera está. A música
   // do violeiro soa mais alto de perto, e ela e a chuva chegam abafadas dentro de uma casa.
   function soarEViver(t, dt) {
     const ouve = vista.voando ? vista : visual;
-    som.ouvir(ouve.x, ouve.z);
+    som.ouvir(ouve.x, ouve.z, ouve.yaw);
+    if (zumbi) return som.assustar({ alvo: perigoDosZumbis(), dentro: !!(campanha && campanha.planta && campanha.planta.dentro(ouve.x, ouve.z)), fim: zumbi.fim === null ? null : estado.ganhou ? 'ganhou' : 'perdeu', parado: !!(ASSISTINDO && toca && !toca.tocando) });
     if (!vila.vida) return;
     vila.vida.passo(t, dt, COLETIVO ? emJogo().map(r => r.visual) : [visual]);
     const lugar = Object.values(areas).find(a => cabeNoLugar(a, ouve.x, ouve.z, 0)), abafado = lugar && lugar.n !== 4 ? 0.4 : 1;
@@ -5858,7 +5875,7 @@
     // (o painel embaixo, as colunas dos lados, a beirada do teto em cima). A pé, a câmera olha um pouco para baixo.
     const noCarro = !!estado.dirigindo, adiante = noCarro ? CARRO.olho : 0;
     camera.position.set(visual.x - Math.sin(visual.yaw) * adiante, ALTURA_OLHOS + (noCarro ? CARRO.banco : 0) + visual.chao, visual.z - Math.cos(visual.yaw) * adiante);
-    camera.rotation.set(noCarro || quebra || zumbi ? 0 : INCLINACAO, visual.yaw, 0);   // (no quebra-cabeça ele também olha reto: de frente para a parede, as peças saem quadradas na imagem)
+    camera.rotation.set(zumbi ? visual.inclina || 0 : noCarro || quebra ? 0 : INCLINACAO, visual.yaw, 0);   // (no quebra-cabeça ele também olha reto: de frente para a parede, as peças saem quadradas na imagem)
     if (realista) realista.passo(zumbi, visual, hora());   // (a pistola, a lanterna, a lua, a névoa e o tiro, conforme onde o robô está agora)
     if (espaco) espaco.olhar(camera);           // (desafio 10: os olhos de quem a etapa manda — o robô olhando para cima, sentado na nave, ou a câmera do rover)
     atualizarBalao();
@@ -6140,7 +6157,7 @@
     ordem.malha.scale.set(lo, ao, 1);
     ordem.malha.position.set(0, meiaAltura * 0.975 - ao / 2, -1);
     // (missão 4) a lista das tarefas, no alto, à direita, debaixo da faixa; e, em cima das balas, o que o ESPACO faz ali: abrir a porta, ligar o rádio...
-    const ll = Math.min(0.96 * meiaAltura, 0.8 * meiaAltura * camera.aspect), al = ll * lista.canvas.height / lista.canvas.width, ld = 1.0 * meiaAltura, ad = ld * dica.canvas.height / dica.canvas.width;
+    const ll = Math.min(0.54 * meiaAltura, 0.45 * meiaAltura * camera.aspect), al = ll * lista.canvas.height / lista.canvas.width, ld = 1.0 * meiaAltura, ad = ld * dica.canvas.height / dica.canvas.width;
     lista.malha.scale.set(ll, al, 1);
     lista.malha.position.set(direita - ll / 2, meiaAltura * 0.955 - ao - al / 2, -1);
     dica.malha.scale.set(ld, ad, 1);
@@ -6273,6 +6290,7 @@
     regua.addEventListener('input', () => som.ajustar(regua.dataset.som, Number(regua.value) / 100));
     regua.addEventListener('change', () => regua.blur());   // (devolve o teclado ao jogo)
   }
+  if (elSom && REGRAS.zumbis) { const r = elSom.querySelector('input[data-som="musica"]').parentElement; r.firstChild.data = 'música '; r.title = 'O volume da música de suspense'; elSom.querySelector('button').title = 'Liga e desliga o som do jogo: os efeitos, a música de suspense e a noite'; }
   mostrarSom();
   // A lista de teclas, desenhada como teclas: em cima as do jogo, arrumadas como no teclado, e
   // embaixo as da página. Continua dizendo só quais existem, não o que cada uma faz.
@@ -6309,7 +6327,7 @@
       const larguraDoAlvo = 0.1 * q.h * mira.canvas.width / mira.canvas.height + 0.02 * q.w;
       ocupados.push([q.x + q.w - larguraDoAlvo, q.y, larguraDoAlvo, 0.125 * q.h, DO_JOGO]);                                  // o indicador do alvo
       ocupados.push(REGRAS.inventario ? [q.x + q.w / 2 - 0.39 * q.h, q.y, 0.78 * q.h, 0.215 * q.h, DO_JOGO] : espaco ? [q.x, q.y, 1.3 * q.h, 0.13 * q.h, DO_JOGO] : campanha ? [q.x + q.w / 2 - 0.7 * q.h, q.y, 1.4 * q.h, 0.1 * q.h, DO_JOGO] : [q.x + q.w / 2 - 0.09 * q.h, q.y, 0.18 * q.h, 0.1 * q.h, DO_JOGO]);   // o inventário, a faixa da missão ou o contador
-      if (campanha && campanha.tarefas.length) ocupados.push([q.x + q.w - 0.49 * q.h, q.y + 0.08 * q.h, 0.49 * q.h, 0.33 * q.h, DO_JOGO]);   // (missão 4 do desafio 9: a lista das tarefas)
+      if (campanha && campanha.tarefas.length) ocupados.push([q.x + q.w - 0.29 * q.h, q.y + 0.08 * q.h, 0.29 * q.h, 0.38 * q.h, DO_JOGO]);   // (missão 4 do desafio 9: a lista das tarefas)
       if (espaco) ocupados.push([q.x, q.y + 0.6 * q.h, 0.01 * q.w + 0.4 * q.h, 0.4 * q.h, DO_JOGO]);   // (desafio 10: o mapa, no canto de baixo, à esquerda)
       if (zumbi && !semMapaDosZumbis) ocupados.push([q.x, q.y + 0.615 * q.h, 0.01 * q.w + 0.38 * q.h, 0.385 * q.h, DO_JOGO], [q.x + q.w / 2 - 0.3 * q.h, q.y + 0.885 * q.h, 0.6 * q.h, 0.115 * q.h, DO_JOGO]);   // o mapa dos zumbis e as balas
       if (REGRAS.vila) {
@@ -7443,7 +7461,7 @@
   // portas que abrem e fecham com o ESPACO e andar de cima; e o que barra o caminho barra também o tiro. As plantas e as contas
   // disso moram em cidade-zumbi.js: campanha.planta e campanha.mundo. Uma gravação de antes é assistida como era: o abrigo maciço,
   // encostado na cerca, e o tiro que atravessava tudo (campanha.mundo é null: ver tiqueDaCampanha).
-  let campoAntigo = false;
+  let campoAntigo = false, casasComNome = false;   // (casasComNome: as gravações da versão 21, sem as coisas do lado de fora das casas e sem tiro nem vista pelo vão da escada)
   const ZUMBI_LARGO = 0.33, SUMIU = 240;        // o corpo de um zumbi, junto das paredes (m); e por quantos tiques (12 s) ele ainda procura o robô que não vê mais
   // (N: os números do nível; acaso: a sorte do campo; k: quantos tiques já foram; andar: a caminhada em curso, ou null; A: a frente do abrigo; B: a frente do gerador ou do posto; alvo: 'A', 'B' ou null — a qual dos dois é preciso chegar agora)
   const campanha = REGRAS.missoes ? { m: 1, nivel: 1, N: null, acaso: null, grupo: null, obstaculos: [], zumbis: [], k: 0, andar: null, A: { x: 0, z: 0 }, B: { x: 0, z: -CAMPANHA.longe }, alvo: null, caixa: null, comCaixa: false, passos: 0, recorde: null, marcos: {}, lim: { x: CAMPANHA.x, z1: CAMPANHA.z1, z2: CAMPANHA.z2 }, planta: null, mundo: null, obra: null, tarefas: [], cerca: null } : null;
@@ -7617,7 +7635,7 @@
     Object.assign(c, { obstaculos: [], zumbis: [], k: 0, andar: null, caixa: null, comCaixa: false, passos: 0, marcos: {}, abrigo: null, gerador: null, posto: null, planta: null, mundo: null, obra: null, tarefas: [] });
     c.lim = { x: CAMPANHA.x, z1: CAMPANHA.z1, z2: CAMPANHA.z2 };
     if (!campoAntigo) {                         // o abrigo em que se entra e, na missão 4, a cidade
-      const P = c.planta = window.cidadeZumbi.planta(c.m, c.nivel);
+      const P = c.planta = window.cidadeZumbi.planta(c.m, c.nivel, casasComNome);
       c.lim = { x: P.X, z1: P.z1, z2: P.z2 };
       c.tarefas = P.tarefas;
       c.mundo = window.cidadeZumbi.mundo(P);
@@ -7877,7 +7895,7 @@
       if (novo) return fim({ tipo: a.feitos < a.pedidos ? 'andouAlerta' : 'andouPerto', perto: emMetros(ateORobo(novo)) });
       if (a.feitos >= a.pedidos) return fim({ tipo: 'andou' });
       if (!comecarPasso(a, a.fim)) return fim({ tipo: 'andouBarrado', barra: a.barra });
-      if (!depressa) som.efeito('passo', estado);
+      if (!depressa) { som.efeito('passo', estado); if (c.planta && Math.random() < (c.mundo.naEscada(estado.x, estado.z) ? 0.6 : c.planta.dentro(estado.x, estado.z) ? 0.16 : 0)) som.efeito('tabua', estado); }   // (dentro de casa, o assoalho range; na escada, mais)
     }
   }
   // Onde o robô está na hora t: no meio de um passo, entre o lugar de onde saiu e o lugar aonde vai.
@@ -7952,7 +7970,7 @@
     if (t.id === 'sirene') for (const q of vivosDaCampanha()) if (!q.caca) Object.assign(q, { ouviu: { x: t.frente.x, z: t.frente.z, piso: 0, prazo: 3600 }, destino: null, pausa: 0 });
     const resta = faltam();
     if (!resta.length) { c.alvo = 'A'; acenderMarcos(); }
-    notar({ tipo: 'tarefaDaCidade', antes: antes || '', feito: t.feito, resta: resta.length ? `${resta.length === 1 ? 'Falta 1 tarefa' : `Faltam ${resta.length} tarefas`}: ${resta.map(q => `${q.nome} (${q.onde})`).join('; ')}.` : 'Todas as tarefas estão feitas: volte ao abrigo, entre e feche a porta.' });
+    notar({ tipo: 'tarefaDaCidade', antes: antes || '', feito: t.feito, resta: resta.length ? `${resta.length === 1 ? 'Falta 1 tarefa' : `Faltam ${resta.length} tarefas`}: ${resta.map(q => q.nome).join('; ')}.` : 'Todas as tarefas estão feitas: volte ao abrigo, entre e feche a porta.' });
     if (!depressa) { som.efeito(t.jeito === 'pega' ? 'pegar' : 'ligar', estado); if (t.id === 'sirene') som.efeito('alarme', estado, 60); else som.efeito('tarefa', estado); }
   }
   // Nada entre o robô e o zumbi? O que barra o caminho barra o tiro: árvore, pedra, parede, porta fechada, móvel. Vale se ao menos
@@ -7960,6 +7978,7 @@
   function noMeioDoTiro(q) {
     const M = campanha.mundo;
     if (!M) return null;
+    if (M.pelaEscada(estado, q)) return null;     // (de um andar para o outro, pelo vão da escada)
     if (M.alturas(q, estado) >= 1.6) return { d: 0, bloco: { nome: 'o piso' } };
     const dx = q.x - estado.x, dz = q.z - estado.z, d = Math.hypot(dx, dz) || 1, barra = b => b.nome !== 'o corrimão da escada';
     let meio = null;
@@ -8141,7 +8160,7 @@
     g.fillText(`☠ ${z.mortos}`, L - 30, A / 2 + 3, L - X2 - 56);
     ordem.textura.needsUpdate = true;
   }
-  // A lista das tarefas da missão 4: cada uma com o número que ela tem no mapa, onde fica e a que distância está. A feita fica riscada, sem o resto.
+  // A lista das tarefas da missão 4: só o nome de cada uma. Onde ela fica (a casa, o andar) a iA tem de descobrir. A feita fica riscada.
   const telaDaImagem = (l, a) => {
     const q = { canvas: document.createElement('canvas'), chave: null };
     q.canvas.width = l; q.canvas.height = a;
@@ -8151,14 +8170,13 @@
     camera.add(q.malha);
     return q;
   };
-  const lista = telaDaImagem(860, 640), dica = telaDaImagem(1000, 92);
-  const doOnde = t => `${t.onde.replace('casa do ', '').replace('andar de cima', 'em cima')}`;
+  const lista = telaDaImagem(480, 640), dica = telaDaImagem(1000, 92);
   function desenharLista() {
-    const c = campanha, chave = c.tarefas.map(t => t.feita ? 'x' : t.id + Math.round(ateORobo(t))).join('|') + (c.alvo || '');
+    const c = campanha, chave = c.tarefas.map(t => t.feita ? 'x' : t.id).join('|') + (c.alvo || '');
     lista.malha.visible = c.tarefas.length > 0 && zumbi.fim === null;
     if (!lista.malha.visible || chave === lista.chave) return;
     lista.chave = chave;
-    const g = lista.canvas.getContext('2d'), L = 860, ALTO = 51, A = ALTO * (c.tarefas.length + (c.alvo ? 1 : 0)) + 22;
+    const g = lista.canvas.getContext('2d'), L = 480, ALTO = 51, A = ALTO * (c.tarefas.length + (c.alvo ? 1 : 0)) + 22;
     g.clearRect(0, 0, L, 640);
     g.beginPath(); if (g.roundRect) g.roundRect(3, 3, L - 6, A - 6, 20); else g.rect(3, 3, L - 6, A - 6);
     g.fillStyle = 'rgba(8, 14, 20, 0.78)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(170, 232, 255, 0.7)'; g.stroke();
@@ -8168,12 +8186,10 @@
       g.beginPath(); g.arc(38, y, 20, 0, Math.PI * 2); g.fillStyle = t.feita ? 'rgba(120, 140, 130, 0.6)' : '#34e36a'; g.fill();
       g.font = 'bold 29px Arial, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#06210f'; g.fillText(t.feita ? '✓' : String(t.n), 38, y + 2, 34);
       g.textAlign = 'left'; g.font = 'bold 35px Arial, sans-serif'; g.fillStyle = t.feita ? 'rgba(190, 205, 200, 0.6)' : '#ffffff';
-      g.fillText(t.curto, 70, y + 2, 300);
-      if (t.feita) { g.fillRect(70, y, Math.min(300, g.measureText(t.curto).width), 3); return; }
-      g.textAlign = 'right'; g.font = '32px Arial, sans-serif'; g.fillStyle = '#bfe9ff';
-      g.fillText(`${doOnde(t)} · ${Math.round(ateORobo(t))} m`, L - 24, y + 2, L - 24 - 385);
+      g.fillText(t.curto, 70, y + 2, 385);
+      if (t.feita) g.fillRect(70, y, Math.min(385, g.measureText(t.curto).width), 3);
     });
-    if (c.alvo) { g.textAlign = 'center'; g.font = 'bold 34px Arial, sans-serif'; g.fillStyle = '#8dffb4'; g.fillText('ENTRE NO ABRIGO E FECHE A PORTA', L / 2, 12 + ALTO * (c.tarefas.length + 0.5), L - 40); }
+    if (c.alvo) { g.textAlign = 'center'; g.font = 'bold 30px Arial, sans-serif'; g.fillStyle = '#8dffb4'; g.fillText('VOLTE E FECHE O ABRIGO', L / 2, 12 + ALTO * (c.tarefas.length + 0.5), L - 40); }
     lista.textura.needsUpdate = true;
   }
   // O que o ESPACO faz agora, quando não é atirar.
@@ -8203,10 +8219,10 @@
     const t = z.fim !== null ? z.fim : hora(), a = rumoNaHora(t) * GIRO, p = z.fim !== null ? estado : posicaoNaHora(t), sn = Math.sin(a), cs = Math.cos(a);
     const por = (x, zz) => { const dx = x - p.x, dz = zz - p.z; return { x: M + (dx * cs - dz * sn) * E, y: M + (dx * sn + dz * cs) * E, d: Math.hypot(dx, dz) }; };   // do campo para o desenho: o robô no meio, e a frente dele para cima
     const mira = z.fim === null ? naMira() : null, ponto = c.alvo ? c[c.alvo] : null, o = ponto ? por(ponto.x, ponto.z) : null;
-    const lugares = c.tarefas.filter(t => !t.feita).map(t => ({ t, ...por(t.x, t.z) }));
+    const lugares = c.tarefas.filter(t => !t.feita && t.piso === piso && Math.hypot(t.x - p.x, t.z - p.z) < 9 && c.mundo.veem(t, { x: p.x, z: p.z, piso })).map(t => ({ t, ...por(t.x, t.z) }));   // (só a que está à vista, a menos de 9 m: onde as outras ficam, a iA tem de descobrir)
     const COR = q => q.caca ? '#ff3226' : q.ouviu ? '#c77dff' : '#ffa22e';   // vermelho: vem atrás do robô; roxo: ouviu um tiro e vai para o lugar do barulho; laranja: não percebeu nada
     z.mapa = vivosDaCampanha().map(q => { const m = por(q.x, q.z); return { k: q.k, piso: q.piso || 0, x: Math.round(m.x), y: Math.round(m.y), d: Math.round(m.d * 10) / 10, caca: q.caca, ouviu: !!q.ouviu, mira: q === mira }; });
-    const chave = [Math.round(a * 300), Math.round(p.x * E), Math.round(p.z * E), c.alvo, METROS, piso, c.planta ? c.planta.portas.map(p => p.aberta ? 1 : 0).join('') : '', lugares.length, z.mapa.map(q => `${q.piso}${q.x},${q.y},${q.caca ? 2 : q.ouviu ? 1 : 0}${q.mira ? 1 : 0}`).join(';')].join('|');
+    const chave = [Math.round(a * 300), Math.round(p.x * E), Math.round(p.z * E), c.alvo, METROS, piso, c.planta ? c.planta.portas.map(p => p.aberta ? 1 : 0).join('') : '', lugares.map(q => q.t.n).join('.'), z.mapa.map(q => `${q.piso}${q.x},${q.y},${q.caca ? 2 : q.ouviu ? 1 : 0}${q.mira ? 1 : 0}`).join(';')].join('|');
     if (chave === radar.chave) return;
     radar.chave = chave;
     const g = radar.canvas.getContext('2d'), CLARO = 'rgba(170, 232, 255, ';
@@ -8246,12 +8262,12 @@
       else { g.rect(x - 4, y - 13, 8, 26); g.rect(x - 13, y - 4, 26, 8); }                                                                                                                              // o posto médico: uma cruz
       g.closePath(); g.fill();
     }
-    for (const q of [...lugares].reverse()) {                               // as tarefas da missão 4: discos verdes, com o número da lista (e uma seta, se é em outro andar)
-      const b = q.d <= METROS - 0.9 ? q : naBeira(q, R - 4), outro = q.t.piso !== piso;
+    for (const q of [...lugares].reverse()) {                               // as tarefas da missão 4: discos verdes, com o número da lista
+      const b = q.d <= METROS - 0.9 ? q : naBeira(q, R - 4);
       g.beginPath(); g.arc(b.x, b.y, 21, 0, Math.PI * 2);
-      g.fillStyle = outro ? '#1f7f44' : '#34e36a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#06210f'; g.stroke();
-      g.fillStyle = outro ? '#ffffff' : '#06210f'; g.font = 'bold 27px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(q.t.n + (outro ? q.t.piso > piso ? '↑' : '↓' : ''), b.x, b.y + 2, 38);
+      g.fillStyle = '#34e36a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#06210f'; g.stroke();
+      g.fillStyle = '#06210f'; g.font = 'bold 27px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(q.t.n), b.x, b.y + 2, 38);
     }
     for (const q of z.mapa) {                                               // os zumbis que estão fora do mapa: uma bolinha na beirada
       if (q.d <= METROS) continue;
@@ -8264,7 +8280,7 @@
     g.fillStyle = '#ffffff'; g.fill();
     for (const q of [...z.mapa].sort((u, v) => v.d - u.d)) {                // os zumbis do mapa (o mais próximo por cima)
       if (q.d > METROS) continue;
-      if (q.piso !== piso) { g.beginPath(); g.arc(q.x, q.y, 10, 0, Math.PI * 2); g.fillStyle = 'rgba(8, 14, 20, 0.8)'; g.fill(); g.lineWidth = 5; g.strokeStyle = COR(q); g.stroke(); continue; }   // (em outro andar: só um aro)
+      if (q.piso !== piso) { g.beginPath(); g.arc(q.x, q.y, 10, 0, Math.PI * 2); g.fillStyle = 'rgba(8, 14, 20, 0.8)'; g.fill(); g.lineWidth = 5; g.strokeStyle = q.mira ? '#ffe14a' : COR(q); g.stroke(); continue; }   // (em outro andar: só um aro)
       g.beginPath(); g.arc(q.x, q.y, 15, 0, Math.PI * 2);
       g.fillStyle = COR(q); g.fill();
       g.lineWidth = q.mira ? 6 : 4; g.strokeStyle = q.mira ? '#ffe14a' : q.caca ? '#ffffff' : 'rgba(0, 0, 0, 0.75)'; g.stroke();
@@ -8274,7 +8290,7 @@
     g.fillStyle = '#ffffff'; g.fillText(`${METROS} m`, L - 4, L - 8);
     radar.textura.needsUpdate = true;
   }
-  // As construções, no mapa: as paredes do andar em que o robô está, as portas (laranja: fechada; só o batente: aberta), a escada e o nome da casa.
+  // As construções, no mapa: as paredes do andar em que o robô está, as portas (laranja: fechada; só o batente: aberta), a escada e o nome do abrigo. (O mapa não diz o que é cada casa: o que há do lado de fora de cada uma é a pista do que ela tem.)
   function desenharPlanta(g, por, E, metros, casa, piso) {
     const c = campanha, poligono = b => { [[b.x1, b.z1], [b.x2, b.z1], [b.x2, b.z2], [b.x1, b.z2]].map(([x, z]) => por(x, z)).forEach((q, i) => { if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); };
     const perto = b => { const q = por((b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2); return q.d < metros + 0.7 * Math.hypot(b.x2 - b.x1, b.z2 - b.z1); };
@@ -8298,7 +8314,7 @@
       g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]);
     }
     g.font = 'bold 22px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const q of c.planta.casas) if (q !== casa) { const m = por(q.em.cx, q.em.cz); if (m.d > metros + 2) continue; g.lineWidth = 5; g.strokeStyle = 'rgba(8, 14, 20, 0.9)'; g.strokeText(q.tipo.toUpperCase(), m.x, m.y); g.fillStyle = '#ffffff'; g.fillText(q.tipo.toUpperCase(), m.x, m.y); }
+    for (const q of c.planta.casas) if (q !== casa && q.tipo === 'abrigo') { const m = por(q.em.cx, q.em.cz); if (m.d > metros + 2) continue; g.lineWidth = 5; g.strokeStyle = 'rgba(8, 14, 20, 0.9)'; g.strokeText(q.tipo.toUpperCase(), m.x, m.y); g.fillStyle = '#ffffff'; g.fillText(q.tipo.toUpperCase(), m.x, m.y); }
   }
   // A faixa do fim, no meio da imagem: a missão cumprida (verde) ou o zumbi que pegou o robô (vermelha), e as contas.
   function desenharFimDaCampanha() {
@@ -8389,7 +8405,7 @@
   const quemJoga = { quem: 0, nome: '', modelo: '' }, contagem = { botoes: 0, imagens: 0, vitoria: null };   // (vitoria: as contas na hora em que o jogo foi vencido, para o pódio da lista de replays)
   // A versão das regras que mudam o que um botão faz, para a gravação antiga continuar igual
   // quando é assistida. 2: entre alvos do mesmo tipo, vale o mais central na imagem (ver ordemAntiga).
-  const VERSAO_DAS_REGRAS = 21;                 // (21: nas missões (desafio 9), entra-se no abrigo, a porta abre e fecha com o ESPACO, dá para passar por trás dele e o que barra o caminho barra o tiro e a vista: ver campoAntigo; 20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
+  const VERSAO_DAS_REGRAS = 22;                 // (22: na missão 4 do desafio 9, há coisas do lado de fora das casas, e o tiro e a vista passam pelo vão da escada: ver casasComNome; 21: nas missões (desafio 9), entra-se no abrigo, a porta abre e fecha com o ESPACO, dá para passar por trás dele e o que barra o caminho barra o tiro e a vista: ver campoAntigo; 20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
   const gravando = !ASSISTINDO && GRAVACAO
     ? GRAVACAO.gravar(COLETIVO ? 'V' : DESAFIO, () => ({ versao: VERSAO_DAS_REGRAS, nome: COLETIVO ? 'coletivo' : quemJoga.nome, modelo: COLETIVO ? `${participantes.size} robôs, ${entregas} pedidos` : quemJoga.modelo, botoes: contagem.botoes, imagens: contagem.imagens, ganhou: estado.ganhou, alertas: contagem.alertas || undefined,   // (alertas: quantas vezes alguém pediu um arquivo do jogo sem ser a página, durante a partida: ver anotarAlerta)
       vitoria: contagem.vitoria || undefined, perdeu: estado.perdeu || undefined, assar: REGRAS.vila ? [ASSAR.pronto, ASSAR.queima] : undefined, nivel: quebra ? quebra.n - 2 : undefined, sorte: COLETIVO ? sorte : quebra ? quebra.sorte : zumbi ? zumbi.sorte : undefined, pressa: zumbi && zumbi.pressa !== 1 ? zumbi.pressa : undefined,   // (sorte: o sorteio do começo, no coletivo: ver sortear; no quebra-cabeça, a partida: ver embaralharQuebra)
@@ -9394,6 +9410,7 @@
       if (campanha) {                                                                                                  // ...a missão e o nível daquela partida, com o campo dela; e a conta, que não passa da hora do próximo acontecimento gravado (ver "as missões")...
         const g = gravada.resumo.missao && typeof gravada.resumo.missao === 'object' ? gravada.resumo.missao : {};
         campoAntigo = !(Number(gravada.resumo.versao) >= 21);                                                          // ...o abrigo, que era maciço e ficava encostado na cerca, e o tiro, que atravessava tudo...
+        casasComNome = !(Number(gravada.resumo.versao) >= 22);                                                         // ...as casas da cidade, sem nada do lado de fora, e a escada, por onde não se atirava...
         prepararCampanha(g.m, g.nivel);
         limiteDaConta = () => fita.i < fita.eventos.length ? Number(fita.eventos[fita.i].t) || 0 : campanha.andar ? Infinity : horaDoTique(campanha.k);   // (depois do último acontecimento — a partida que ficou sem terminar — o robô acaba a caminhada em que estava, e a conta para ali)
       }

@@ -14,7 +14,7 @@
 
   // ---------- as contas ----------
   // blocos: { nome, x1, x2, z1, z2 } ou { nome, cx, cz, r }, com `piso` (0, 1 ou nada: os dois), `parede` (tapa a vista) e `solto` (uma porta aberta: não barra nada).
-  function mundo({ X, z1, z2, blocos, escadas }) {
+  function mundo({ X, z1, z2, blocos, escadas, semVao }) {
     const naEscada = (x, z) => escadas.find(e => x > e.x1 && x < e.x2 && z > e.z1 && z < e.z2) || null;
     const fracao = (e, x, z) => { const f = e.eixo === 'x' ? (x - e.x1) / (e.x2 - e.x1) : (z - e.z1) / (e.z2 - e.z1); return max(0, min(1, e.sobe > 0 ? f : 1 - f)); };
     const pisoDe = (x, z, piso) => { const e = naEscada(x, z); return e ? (fracao(e, x, z) > 0.5 ? 1 : 0) : piso; };
@@ -50,7 +50,28 @@
     const parede = b => b.parede === true;
     // Quem está em `a` vê quem está em `b`? (São { x, z, piso }; de um piso para o outro, só na escada.)
     const alturas = (a, b) => abs(altura(a.x, a.z, a.piso) - altura(b.x, b.z, b.piso));
-    const veem = (a, b) => alturas(a, b) < 1.6 && !raio(a.x, a.z, b.x, b.z, a.piso, parede) && (a.piso === b.piso || !raio(a.x, a.z, b.x, b.z, b.piso, parede));
+    // Pelo vão da escada: a linha entre os dois segue os degraus, de um andar para o outro, sem nada no meio. (semVao: nas gravações de antes da versão 22 isso não valia.)
+    function pelaEscada(a, b) {
+      if (semVao) return false;
+      const junto = (e, p) => hypot(max(e.x1 - p.x, 0, p.x - e.x2), max(e.z1 - p.z, 0, p.z - e.z2)) < 3.2;
+      if (!escadas.some(e => junto(e, a) && junto(e, b))) return false;
+      const n = Math.ceil(hypot(b.x - a.x, b.z - a.z) / 0.05); let x = a.x, z = a.z, piso = a.piso;
+      for (let i = 1; i <= n; i++) {
+        const u = a.x + (b.x - a.x) * i / n, v = a.z + (b.z - a.z) * i / n, p = muda(x, z, piso, u, v);
+        if (p === null || blocos.some(q => vale(q, p) && q.nome !== 'o corrimão da escada' && longeDe(q, u, v) <= 0)) return false;
+        x = u; z = v; piso = p;
+      }
+      return piso === b.piso;
+    }
+    // Para onde se olha na escada: quanto o chão sobe (ou desce) até uns 2 m adiante, em radianos.
+    function ladeira(x, z, piso, fx, fz) {
+      const longe = 2.2, bate = raio(x, z, x + fx * longe, z + fz * longe, piso, b => !b.movel), d = bate && bate.d < 0.6 ? 0 : longe;
+      let px = x, pz = z, p = piso, h = altura(x, z, piso);
+      const h0 = h;
+      for (let i = 1; i <= 22 && d; i++) { const u = x + fx * d * i / 22, v = z + fz * d * i / 22, q = muda(px, pz, p, u, v); if (q === null || blocos.some(b => vale(b, q) && !b.movel && longeDe(b, u, v) <= 0)) break; px = u; pz = v; p = q; h = altura(u, v, q); }
+      return Math.atan2(h - h0, longe);
+    }
+    const veem = (a, b) => pelaEscada(a, b) || alturas(a, b) < 1.6 && !raio(a.x, a.z, b.x, b.z, a.piso, parede) && (a.piso === b.piso || !raio(a.x, a.z, b.x, b.z, b.piso, parede));
     // Um corpo redondo que entrou numa coisa sai pelo lado mais perto. (`gira`: em volta do que é redondo, escorrega para um lado, sempre o mesmo.)
     function empurrar(p, raioDele, piso, gira) {
       for (let volta = 0; volta < 2; volta++) for (const b of blocos) {
@@ -137,7 +158,7 @@
       }
       return vai;
     }
-    return { barra, muda, raio, veem, alturas, empurrar, pisoDe, altura, naEscada, rumoAte, campoAte, quadrado, marcarLivres, get blocos() { return blocos; } };
+    return { barra, muda, raio, veem, pelaEscada, ladeira, alturas, empurrar, pisoDe, altura, naEscada, rumoAte, campoAte, quadrado, marcarLivres, get blocos() { return blocos; } };
   }
 
   // ---------- as plantas ----------
@@ -146,6 +167,7 @@
     cama: [1.0, 2.0, 'uma cama'], beliche: [0.95, 2.0, 'um beliche'], maca: [0.8, 1.9, 'uma maca'], armario: [1.2, 0.5, 'um armário'], mesa: [1.3, 0.75, 'uma mesa'], sofa: [1.8, 0.8, 'um sofá'], estante: [1.4, 0.4, 'uma estante'],
     bancada: [2.0, 0.65, 'uma bancada'], geladeira: [0.7, 0.7, 'uma geladeira'], pneus: [0.8, 0.8, 'uma pilha de pneus'], caixote: [0.7, 0.7, 'um caixote'], fogao: [0.7, 0.65, 'um fogão'], motor: [0.9, 0.7, 'um motor velho'], comando: [1.5, 0.7, 'a mesa do rádio'],
     radio: [1.2, 0.6, 'a mesa do rádio'], quadro: [0.9, 0.45, 'o quadro de luz'], sirene: [0.7, 0.7, 'a sirene'], antena: [0.9, 0.5, 'o painel da antena'], carro: [1.9, 4.2, 'um carro queimado'], furgao: [2.0, 4.8, 'um furgão queimado'], barreira: [2.2, 0.55, 'uma barreira'], ruina: [8, 7, 'uma casa em ruínas'], poste: [0.24, 0.24, 'um poste'], fonte: [2.6, 2.6, 'a fonte da praça'], banco: [1.7, 0.5, 'um banco'],
+    ambulancia: [2.0, 4.8, 'uma ambulância'], conserto: [1.9, 4.2, 'um carro no conserto'], cadeira: [0.7, 0.9, 'uma cadeira de rodas'], caixas: [0.9, 0.6, 'umas caixas de remédio'], tambores: [1.2, 0.7, 'uns tambores'], parabolica: [1.5, 1.3, 'uma antena parabólica'], mantimentos: [1.3, 0.7, 'uns caixotes de mantimentos'],
   };
   // Uma construção no mundo: do desenho dela (x, z) para o campo, virada de `giro` quartos de volta.
   function lugar(cx, cz, giro) {
@@ -214,27 +236,35 @@
     { id: 'luz', jeito: 'usa', nome: 'ligar a luz da rua', curto: 'LUZ DA RUA', casa: null, piso: 0, x: 5.6, z: -12, giro: 3, movel: 'quadro', feito: 'A luz da rua voltou.' },
     { id: 'comida', jeito: 'pega', nome: 'pegar a comida', curto: 'COMIDA', casa: 'radialista', piso: 0, x: 3.0, z: -2.2, feito: 'O robô pegou a comida.' },
     { id: 'ferramentas', jeito: 'pega', nome: 'pegar as ferramentas', curto: 'FERRAMENTAS', casa: 'mecanico', piso: 1, x: -3.1, z: 2.4, feito: 'O robô pegou a caixa de ferramentas.' },
-    { id: 'sirene', jeito: 'usa', nome: 'tocar a sirene da praça', curto: 'SIRENE', casa: null, piso: 0, x: 9.5, z: -48, giro: 3, movel: 'sirene', feito: 'A sirene está tocando: os sobreviventes da cidade já sabem do abrigo, mas todos os zumbis ouviram e estão indo para a praça. Saia daí.' },
+    { id: 'sirene', jeito: 'usa', nome: 'tocar a sirene', curto: 'SIRENE', casa: null, piso: 0, x: 9.5, z: -48, giro: 3, movel: 'sirene', feito: 'A sirene está tocando: os sobreviventes da cidade já sabem do abrigo, mas todos os zumbis ouviram e estão indo para a praça. Saia daí.' },
     { id: 'vacina', jeito: 'pega', nome: 'pegar a vacina', curto: 'VACINA', casa: 'medico', piso: 1, x: -3.0, z: 2.6, feito: 'O robô pegou a vacina.' },
     { id: 'antena', jeito: 'usa', nome: 'ligar a antena', curto: 'ANTENA', casa: 'radialista', piso: 1, x: 4.45, z: -2.2, giro: 3, movel: 'antena', feito: 'A antena está ligada: o rádio agora alcança longe.' },
   ];
   const DA_CASA = { medico: 'casa do médico', mecanico: 'casa do mecânico', radialista: 'casa do radialista' };
   const Z_DO_ABRIGO = 5.6;                       // o meio do abrigo; a frente dele fica em z = 2,7, onde era a do antigo
   // A planta da missão: { X, z1, z2, casas, tarefas, rua, blocos, escadas, portas }.
-  function planta(m, nivel) {
-    const casas = [abrigo(Z_DO_ABRIGO)], P = { X: 14, z1: -50, z2: 13.5, casas, tarefas: [], rua: null };
+  // (antes: a planta das gravações de antes da versão 22, sem as coisas do lado de fora das casas.)
+  function planta(m, nivel, antes) {
+    const casas = [abrigo(Z_DO_ABRIGO)], P = { semVao: !!antes, X: 14, z1: -50, z2: 13.5, casas, tarefas: [], rua: null };
     if (m === 4) {
       Object.assign(P, { X: 22, z1: -62 });
       casas.push(
-        sobrado('medico', 'a casa do médico', 'a porta da casa do médico', -11.5, -15, 1, [
+        sobrado('medico', 'a casa do médico', 'a porta da casa', -11.5, -15, 1, [
           [['sofa', -4.3, 3.0, 1], ['caixote', -2.1, 0.55], ['mesa', 3.6, 0.7], ['estante', 4.5, 3.3, 1], ['maca', -4.3, -1.3], ['armario', -3.6, -3.95], ['fogao', 4.4, -1.0], ['bancada', 3.7, -3.95], ['geladeira', 4.4, -2.0]],
           [['estante', -4.55, 1.2, 1], ['mesa', -4.0, 3.8], ['cama', -4.2, -3.2], ['armario', -2.3, -0.45], ['cama', 4.2, 1.3], ['armario', 4.5, 3.3, 1], ['cama', 4.2, -3.2], ['caixote', 1.98, -0.55]]]),
-        sobrado('mecanico', 'a casa do mecânico', 'a porta da casa do mecânico', 11.5, -28, 3, [
+        sobrado('mecanico', 'a casa do mecânico', 'a porta da casa', 11.5, -28, 3, [
           [['sofa', -4.3, 2.8, 1], ['mesa', -3.6, 0.6], ['bancada', 4.4, 1.5, 1], ['pneus', 4.3, 3.8], ['motor', 2.2, 3.85], ['pneus', -4.3, -3.8], ['pneus', -3.4, -3.85], ['caixote', -4.35, -0.6], ['bancada', 3.6, -3.9], ['geladeira', 4.4, -0.9]],
           [['estante', -4.55, 3.2, 1], ['caixote', -4.35, 0.7], ['cama', -4.2, -3.2], ['armario', -2.4, -0.45], ['sofa', 4.3, 3.0, 1], ['mesa', 3.9, 0.6], ['cama', 4.2, -3.2], ['caixote', 1.98, -0.55]]]),
-        sobrado('radialista', 'a casa do radialista', 'a porta da casa do radialista', -11.5, -44, 1, [
+        sobrado('radialista', 'a casa do radialista', 'a porta da casa', -11.5, -44, 1, [
           [['sofa', -4.3, 2.6, 1], ['estante', -3.2, 4.05], ['mesa', 3.7, 1.0], ['armario', 4.5, 3.2, 1], ['cama', -4.2, -3.2], ['armario', -2.4, -0.45], ['bancada', 3.4, -3.95], ['fogao', 4.4, -0.6], ['geladeira', 4.4, -1.5]],
           [['estante', -3.2, 4.05], ['caixote', -4.4, 0.6], ['cama', -4.2, -3.2], ['armario', -2.4, -0.45], ['sofa', 4.3, 2.8, 1], ['estante', 3.2, 0.35], ['mesa', 3.4, -3.85], ['caixote', 4.4, -0.55]]]));
+      // O que está do lado de fora, na calçada e em cima da porta, é o que sobrou do que ali funcionava: a clínica, a oficina, a rádio. É a pista do que há dentro.
+      const deFora = {
+        medico: [['ambulancia', 4.4, 6.0, 1], ['maca', -2.7, 5.15, 1], ['cadeira', -4.4, 5.2, 0], ['caixas', -5.6, 5.1, 0]],
+        mecanico: [['conserto', 4.2, 6.0, 1], ['pneus', -2.1, 5.1], ['pneus', -3.0, 5.15], ['motor', -4.1, 5.15], ['tambores', -5.4, 5.1]],
+        radialista: [['parabolica', 3.2, 5.4], ['mantimentos', -2.5, 5.1], ['mantimentos', -4.1, 5.15]],
+      };
+      if (!antes) for (const c of casas) if (deFora[c.tipo]) mobiliar(c, 0, deFora[c.tipo]);
       // a rua: a avenida, do abrigo ao fim da cidade, com carros queimados, barreiras e postes; a praça da sirene; e as casas em ruínas, em que não se entra
       const rua = P.rua = nova('rua', 'a rua', lugar(0, 0, 0));
       mobiliar(rua, 0, [['carro', -2.3, -7.5], ['furgao', 2.4, -20], ['carro', -2.2, -30.5], ['carro', 2.3, -38.5], ['furgao', -2.0, -53], ['barreira', 1.6, -13.2], ['barreira', -1.7, -24], ['barreira', 1.4, -46.5], ['barreira', 2.6, -57],
@@ -300,7 +330,7 @@
   // Os materiais, uma vez por visual (`kit`: o do realista vem de zumbis.js; o do simples, de jogo.js).
   function materiais(kit) {
     if (kit.prontos) return kit.prontos;
-    const m = (nome, cor, o) => kit.material(nome, cor, o), metal = { roughness: 0.5, metalness: 0.6 };
+    const m = (nome, cor, o) => kit.material(nome, cor, o), metal = { roughness: 0.5, metalness: 0.6 }, brilho = cor => kit.simples ? {} : { emissive: cor };   // (brilho: um pouco de luz própria, para a pintura clara não sumir na noite do realista)
     return kit.prontos = {
       casamata: m('concreto', 0xa9aeb4), chapa: m('concreto', 0x7d8286), teto: m('concreto', 0x8e8b84), tabuas: m('tabuas', 0x9a8d7c), tabuasVelhas: m('tabuas', 0x6d6156), madeira: m('madeira', 0x9d9082), escura: m('madeira', 0x54473c),
       telha: m('telha', 0x7d6d64, { roughness: 0.8, metalness: 0.2 }), ferro: m('metal', 0x43464b, metal), lata: m('metal', 0x8d9296, { roughness: 0.55, metalness: 0.35 }), queimado: m('metal', 0x4a3529, { roughness: 0.85, metalness: 0.3 }), vermelho: m('metal', 0xa8352b, { roughness: 0.6, metalness: 0.25 }), azul: m('metal', 0x35638f, { roughness: 0.6, metalness: 0.2 }),
@@ -308,6 +338,7 @@
       janela: kit.simples ? kit.material('janela', 0x1c2630, { roughness: 0.3 }) : kit.foto('janela', { roughness: 0.4, metalness: 0.1 }), vidro: m('metal', 0x0b1016, { roughness: 0.15, metalness: 0.2 }),
       sangue: new T.MeshStandardMaterial({ color: 0x2c0705, roughness: 1, envMapIntensity: 0, transparent: true, opacity: 0.86, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), papel: new T.MeshStandardMaterial({ color: 0xa8a290, roughness: 1, side: T.DoubleSide }), faixa: new T.MeshStandardMaterial({ color: 0x8f8a72, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
       cruz: kit.luminoso({ color: 0xb02a2a }), brasa: kit.luminoso({ color: 0xffb765 }),
+      tinta: m('concreto', 0xd9d8ca, { roughness: 0.7, ...brilho(0x14171a) }), tintaVermelha: m('concreto', 0x9c2f24, { roughness: 0.7, ...brilho(0x160504) }), tintaAzul: m('concreto', 0x46647f, { roughness: 0.6, ...brilho(0x060b11) }),   // (pintura sem ferrugem: o que está do lado de fora das casas tem de se reconhecer de longe)
       medico: { fora: m('concreto', 0xb3ae9e), dentro: m('concreto', 0x93a598) }, mecanico: { fora: m('concreto', 0x94806a), dentro: m('concreto', 0xa0927c) }, radialista: { fora: m('concreto', 0x7d8a94), dentro: m('concreto', 0x9c8e96) }, abrigo: { fora: null, dentro: m('concreto', 0x8f948c) },
     };
   }
@@ -361,6 +392,23 @@
       p.poe(M.sangue, mancha(1.5), 0.2, 0.012, 0.3, 0, -PI / 2);
     },
     furgao(p, M, r) { DESENHOS.carro(p, M, r, true); },
+    // As coisas do lado de fora das casas: dizem o que há dentro.
+    ambulancia(p, M) {
+      const B = M.tinta; p.caixa(B, 1.9, 1.75, 3.3, 0, 1.32, 0.7); p.caixa(B, 1.84, 0.72, 1.35, 0, 0.8, -1.65); p.caixa(B, 1.8, 0.75, 0.5, 0, 1.45, -1.0, 0, 0.45); p.caixa(M.vidro, 1.6, 0.6, 0.04, 0, 1.47, -1.3, 0, 0.5);
+      for (const s of [-1, 1]) { p.caixa(M.tintaVermelha, 0.02, 0.16, 4.6, s * 0.955, 0.85, 0.02); p.caixa(M.tintaVermelha, 0.02, 0.7, 0.22, s * 0.96, 1.6, 0.8); p.caixa(M.tintaVermelha, 0.02, 0.22, 0.7, s * 0.96, 1.6, 0.8); p.caixa(M.vidro, 0.03, 0.42, 0.6, s * 0.94, 1.55, -0.85); for (const z of [-1.5, 1.5]) p.tubo(M.borracha, 0.36, 0.36, 0.22, s * 0.86, 0.36, z, 0, 0, PI / 2, 18); p.caixa(M.tintaVermelha, 0.45, 0.14, 0.22, s * 0.4, 2.27, -0.6); p.caixa(M.lata, 0.3, 0.16, 0.03, s * 0.6, 0.75, -2.335); }
+      p.caixa(M.ferro, 1.2, 0.06, 0.26, 0, 2.2, -0.6);
+    },
+    conserto(p, M) {
+      const A = M.tintaAzul, topo = 1.55; for (const s of [-1, 1]) for (const z of [-1.25, 1.25]) p.tubo(M.ferro, 0.05, 0.16, 0.42, s * 0.7, 0.21, z, 0, 0, 0, 4);   // em cima de cavaletes, sem as rodas da frente
+      p.caixa(A, 1.8, 0.5, 4.1, 0, 0.68, 0); p.caixa(A, 1.6, 0.06, 1.5, 0, topo, 0.45); for (const s of [-1, 1]) { for (const [z, i] of [[-0.42, 0.5], [1.28, -0.4]]) p.caixa(A, 0.07, 0.7, 0.08, s * 0.76, 1.25, z, 0, i); p.tubo(M.borracha, 0.31, 0.31, 0.2, s * 0.84, 0.5, 1.25, 0, 0, PI / 2, 18); p.tubo(M.queimado, 0.13, 0.13, 0.22, s * 0.84, 0.55, -1.25, 0, 0, PI / 2, 12); }
+      p.caixa(M.borracha, 1.5, 0.04, 1.1, 0, 0.945, -1.35); p.caixa(M.ferro, 0.8, 0.22, 0.6, 0, 1.0, -1.35); for (let i = 0; i < 4; i++) p.tubo(M.lata, 0.05, 0.05, 0.1, -0.24 + 0.16 * i, 1.15, -1.35);
+      p.caixa(A, 1.6, 0.05, 1.2, 0, 1.42, -1.05, 0, -0.95); p.tubo(M.ferro, 0.012, 0.012, 0.75, 0.6, 1.25, -1.45, 0, 0.3); p.caixa(M.vermelho, 0.6, 0.3, 0.3, 0.5, 0.16, -1.9);   // o capô aberto e a caixa de ferramentas
+    },
+    cadeira(p, M) { p.caixa(M.borracha, 0.46, 0.05, 0.46, 0, 0.5, 0); p.caixa(M.borracha, 0.46, 0.5, 0.05, 0, 0.77, -0.24, 0, -0.12); for (const s of [-1, 1]) { p.poe(M.borracha, new T.TorusGeometry(0.29, 0.022, 6, 24), s * 0.29, 0.31, -0.08, PI / 2); for (let i = 0; i < 4; i++) p.tubo(M.lata, 0.006, 0.006, 0.56, s * 0.29, 0.31, -0.08, 0, i * PI / 4, 0, 4); p.poe(M.borracha, new T.TorusGeometry(0.08, 0.02, 6, 14), s * 0.22, 0.1, 0.36, PI / 2); p.caixa(M.lata, 0.04, 0.03, 0.44, s * 0.25, 0.72, 0); p.tubo(M.lata, 0.012, 0.012, 0.3, s * 0.24, 1.05, -0.34, 0, PI / 2); } },
+    caixas(p, M, r) { for (const [x, y, l] of [[-0.22, 0.17, 0.42], [0.24, 0.17, 0.42], [0, 0.5, 0.4]]) { p.caixa(M.tinta, l, 0.33, 0.4, x, y, 0, 0.1 * (r() - 0.5)); p.caixa(M.tintaVermelha, 0.06, 0.2, 0.01, x, y, 0.225); p.caixa(M.tintaVermelha, 0.2, 0.06, 0.01, x, y, 0.225); } },
+    tambores(p, M) { for (const [x, m] of [[-0.3, M.vermelho], [0.3, M.azul]]) { p.tubo(m, 0.28, 0.28, 0.88, x, 0.44, 0, 0, 0, 0, 20); for (const y of [0.3, 0.6]) p.poe(m, new T.TorusGeometry(0.285, 0.015, 6, 22), x, y, 0, 0, PI / 2); } p.poe(M.sangue, mancha(0.6), 0.1, 0.03, 0.2, 0, -PI / 2); },
+    parabolica(p, M) { p.tubo(M.ferro, 0.06, 0.09, 1.0, 0, 0.5, -0.2); p.poe(M.tinta, new T.SphereGeometry(1.0, 24, 10, 0, 2 * PI, 0, 0.8).scale(1, -1, 1).translate(0, 1.0, 0), 0, 1.35, 0.0, 0, 0.85, 0, 1); p.poe(M.tinta, new T.SphereGeometry(1.01, 24, 10, 0, 2 * PI, 0, 0.8).translate(0, -1, 0).rotateX(PI), 0, 1.35, 0.0, 0, 0.85, 0, 1); p.tubo(M.ferro, 0.015, 0.015, 0.75, 0, 1.6, 0.3, 0, 0.85); p.bola(M.tintaVermelha, 0.05, 0, 1.85, 0.58); p.tubo(M.borracha, 0.012, 0.012, 1.1, 0.1, 0.03, -0.3, 0, PI / 2); },
+    mantimentos(p, M, r) { for (const x of [-0.32, 0.32]) { p.caixa(M.papelao, 0.6, 0.34, 0.6, x, 0.17, 0); for (let i = 0; i < 8; i++) { const a = -0.2 + 0.13 * (i % 4), b = i < 4 ? -0.13 : 0.13; if (x < 0) p.tubo([M.lata, M.vermelho, M.azul][i % 3], 0.058, 0.058, 0.15, x + a, 0.41, b); else if (i % 2) p.bola([M.vermelho, M.cobertor][i >> 2], 0.085, x + a, 0.4, b); } } p.caixa(M.pano, 0.42, 0.24, 0.3, 0.1, 0.12, 0.42, 0.2); },
     // O que sobrou de uma casa: as paredes quebradas, com os vãos das janelas, as vigas caídas e o entulho.
     ruina(p, M, r) {
       const parede = (x, z, comp, giro) => { let d = -comp / 2; while (d < comp / 2 - 0.05) { const l = min(0.55 + 0.6 * r(), comp / 2 - d), borda = 1 - abs(d + l / 2) / (comp / 2), a = 1.3 + 2.0 * r() * (1.1 - borda * 0.6); const c = giro ? [x, z + d + l / 2] : [x + d + l / 2, z]; p.caixa(M.pedra, giro ? 0.28 : l, a, giro ? l : 0.28, c[0], a / 2, c[1]); d += l; } };
@@ -470,9 +518,9 @@
           if (pregada) tortas.forEach((t, i) => { const w = em(0, 0.05 + 0.02 * i); p.caixa(M.tabuasVelhas, 1.62, 0.2, 0.03, w[0], y - 0.4 + 0.4 * i, w[1], a, 0, (t - 0.5) * 0.4 * s); });
         }
       }
-      // a fachada: o batente, a placa com o nome e uma luz fraca em cima da porta
+      // a fachada: o batente, o letreiro do que ali funcionava e uma luz fraca em cima da porta
       for (const s of [-1, 1]) p.caixa(M.escura, 0.12, 2.5, 0.3, s * (VAO / 2 + 0.06), 1.25, 4.42); p.caixa(M.escura, VAO + 0.34, 0.14, 0.32, 0, 2.52, 4.42);
-      placa(g, { medico: 'CASA DO MÉDICO', mecanico: 'CASA DO MECÂNICO', radialista: 'CASA DO RADIALISTA' }[c.tipo], 2.6, 0.42, 0, 2.92, 4.53);
+      letreiroVelho(p, c.tipo);
       const varanda = lampadaEm(g, null, 0, 0, 2.62, 4.75, { cor: 0xffa04a, forca: 2.4, alcance: 7, halo: 0.6, raio: 0.04, brilho: 0.4 }); varanda.treme = true;
       // dentro: papéis e cacos no chão, manchas, quadros tortos e, em alguns cômodos, um lampião que alguém deixou
       for (const piso of [0, 1]) {
@@ -482,11 +530,45 @@
         for (const [x, z, ry] of [[-1.6, 0.9, -PI / 2], [1.6, 0.9, PI / 2], [-1.4, -0.6, PI / 2]]) { const n = [sin(ry), cos(ry)]; p.caixa(M.escura, 0.62, 0.46, 0.04, x + n[0] * 0.02, piso * Y + 1.7, z + n[1] * 0.02, ry, 0, (r() - 0.5) * 0.4); }
         for (const [x, z] of piso ? [[-0.75, -3.6], [-2.2, 1.2], [2.3, 1.1]] : [[-1.15, 1.6], [-2.2, -1.2], [2.3, 1.2]]) { p.tubo(M.ferro, 0.07, 0.08, 0.05, x, y + 0.03, z); p.tubo(M.ferro, 0.06, 0.06, 0.03, x, y + 0.24, z); for (const s of [0, 1, 2]) p.tubo(M.ferro, 0.005, 0.005, 0.2, x + 0.055 * sin(s * 2.1), y + 0.14, z + 0.055 * cos(s * 2.1), 0, 0, 0, 5); const l = lampadaEm(g, c, piso, x, y + 0.13, z, { cor: 0xff9a45, forca: 3.4, alcance: 6.5, halo: 0.7, raio: 0.03, brilho: 0.45 }); l.treme = true; }
       }
-      if (c.tipo === 'medico') { placa(g, '✚', 0.7, 0.7, 1.75, 1.75, 4.53); }
-      if (c.tipo === 'mecanico') for (const s of [-1, 1]) p.poe(M.borracha, new T.TorusGeometry(0.28, 0.11, 9, 20), s * 1.7, 0.3, 4.8, 0, -0.25, 0, 1);
       if (c.tipo === 'radialista') { p.tubo(M.ferro, 0.03, 0.05, 5.5, -3.6, y0 + 3.2, 0, 0, 0, 0, 8); for (let i = 0; i < 6; i++) p.tubo(M.ferro, 0.012, 0.012, 1.7 - 0.2 * i, -3.6, y0 + 3.6 + 0.4 * i, 0, 0, 0, PI / 2, 5); const f = lampadaEm(g, 'enfeite', 0, -3.6, y0 + 6.0, 0, { cor: 0xff4d3d, raio: 0.06, halo: 1.6, forca: 0, ligada: false }); f.semLuz = true; feitos.antena = () => f.liga(true); }
     }
 
+    // O letreiro do que a casa era, quando a cidade funcionava: uma chapa pintada à mão, numa moldura de madeira, com a tinta descascada e a
+    // ferrugem por baixo. Não tem luz própria: quem a clareia é a lâmpada da porta e a lanterna. (As duas luminárias dela já não acendem.)
+    function letreiroVelho(p, tipo) {
+      const y = 3.2, z = 4.58, torto = { mecanico: -0.022, radialista: 0.04 }[tipo] || 0;
+      p.caixa(M.ferro, 3.5, 0.78, 0.05, 0, y, z, 0, 0, torto);
+      p.plano(pintura(tipo), 3.4, 0.7, 0, y, z + 0.03, 0, 0, torto);
+      for (const s of [-1, 1]) {
+        p.caixa(M.tabuasVelhas, 3.62, 0.07, 0.1, -s * 0.39 * sin(torto), y + s * 0.39, z + 0.01, 0, 0, torto); p.caixa(M.tabuasVelhas, 0.07, 0.78, 0.1, s * 1.77, y + s * 1.77 * sin(torto), z + 0.01, 0, 0, torto);
+        p.tubo(M.ferro, 0.016, 0.016, 0.5, s * 1.05, y + 0.52, z + 0.2, 0, PI / 2 - 0.25); p.tubo(M.ferro, 0.035, 0.12, 0.13, s * 1.05, y + 0.53, z + 0.46, 0, -0.35, 0, 14);
+      }
+      if (tipo === 'radialista') for (const x of [-2.6, 2.6]) { p.tubo(M.lata, 0.24, 0.05, 0.42, x, 3.15, 4.83, 0, PI / 2, 0, 18); p.caixa(M.ferro, 0.07, 0.07, 0.26, x, 3.15, 4.6); }   // as cornetas de som
+    }
+    function pintura(tipo) {
+      const feitas = M.letreiros || (M.letreiros = {});
+      if (feitas[tipo]) return feitas[tipo];
+      const [nome, sob, fundo, tinta, letra, faixa] = {
+        medico: ['CLÍNICA MÉDICA', 'consultas  ·  curativos  ·  atendimento dia e noite', '#b9b9a6', '#17392e', '700 104px Georgia, "Times New Roman", serif', '#8a3228'],
+        mecanico: ['OFICINA MECÂNICA', 'motor  ·  freios  ·  pneus  ·  bateria', '#a98a3c', '#22262b', '400 112px Impact, "Arial Narrow", sans-serif', '#7c2f22'],
+        radialista: ['RÁDIO DA CIDADE', 'estúdio  ·  notícias e música  ·  no ar desde 1968', '#2c4350', '#c3b994', 'italic 700 96px "Trebuchet MS", Arial, sans-serif', '#93402c'],
+      }[tipo];
+      const L = 1360, A = 280, r = dado(nome.length * 911 + 3), tela = () => { const c = document.createElement('canvas'); c.width = L; c.height = A; return c; }, base = tela(), cor = tela(), g = base.getContext('2d'), t = cor.getContext('2d');
+      const borrao = (q, x, y, m) => { q.beginPath(); for (let i = 0; i <= 9; i++) { const a = i / 9 * 2 * PI, d = m * (0.55 + 0.6 * r()); q.lineTo(x + d * cos(a) * 1.3, y + d * sin(a)); } q.fill(); };
+      g.fillStyle = '#4b2f20'; g.fillRect(0, 0, L, A); for (let i = 0; i < 420; i++) { g.fillStyle = ['rgba(122,66,34,.35)', 'rgba(38,24,18,.4)', 'rgba(88,58,42,.4)'][i % 3]; borrao(g, r() * L, r() * A, 4 + 26 * r()); }   // a chapa enferrujada
+      t.fillStyle = fundo; t.fillRect(0, 0, L, A); t.strokeStyle = faixa; t.lineWidth = 7; t.strokeRect(20, 20, L - 40, A - 40);
+      t.fillStyle = tinta; t.textAlign = 'center'; t.textBaseline = 'middle'; t.font = letra; t.fillText(nome, L / 2 + (tipo === 'medico' ? 60 : 0), 118, L - 250);
+      t.font = '600 37px "Trebuchet MS", Arial, sans-serif'; t.fillStyle = tipo === 'radialista' ? tinta : faixa; t.fillText(sob, L / 2, 218, L - 120);
+      if (tipo === 'medico') { t.fillStyle = faixa; t.fillRect(118, 74, 28, 88); t.fillRect(88, 104, 88, 28); }                      // (uma cruz pequena, pintada ao lado do nome)
+      t.globalCompositeOperation = 'destination-out';                                                                                // a tinta que caiu: mais nas beiradas
+      for (let i = 0; i < 230; i++) { const beira = r() < 0.72, x = r() * L, y = beira ? (r() < 0.5 ? r() * r() * 60 : A - r() * r() * 60) : r() * A; t.fillStyle = `rgba(0,0,0,${0.5 + 0.5 * r()})`; borrao(t, x, y, beira ? 3 + 17 * r() : 1.5 + 6 * r()); }
+      t.globalCompositeOperation = 'source-atop';                                                                                    // o desbotado e a sujeira que escorreu
+      for (let i = 0; i < 90; i++) { const x = r() * L, y = r() * A * 0.6, h = 30 + 170 * r(), d = t.createLinearGradient(0, y, 0, y + h); d.addColorStop(0, `rgba(58,36,22,${0.12 + 0.3 * r()})`); d.addColorStop(1, 'rgba(58,36,22,0)'); t.fillStyle = d; t.fillRect(x, y, 2 + 9 * r(), h); }
+      for (let i = 0; i < 60; i++) { t.fillStyle = `rgba(${r() < 0.5 ? '205,200,180' : '30,28,24'},${0.04 + 0.07 * r()})`; borrao(t, r() * L, r() * A, 30 + 70 * r()); }
+      g.drawImage(cor, 0, 0);
+      const mapa = new T.CanvasTexture(base); mapa.colorSpace = T.SRGBColorSpace; mapa.anisotropy = 8;
+      return feitas[tipo] = new T.MeshStandardMaterial({ map: mapa, roughness: 0.85 });
+    }
     function enfeitarRua(g, p, c, r) {
       const z1 = P.z1 + 0.2, z2 = 0.8, L = z2 - z1, m = (z1 + z2) / 2;
       p.caixa(M.asfalto, 8.6, 0.06, L, 0, -0.012, m, 0, 0, 0, 3); for (const s of [-1, 1]) { p.caixa(M.calcada, 1.5, 0.1, L, s * 5.1, 0.0, m, 0, 0, 0, 1.6); }
@@ -495,7 +577,7 @@
       for (const q of P.casas) if (q.tipo !== 'abrigo') { const s = Math.sign(q.em.cx); p.caixa(M.calcada, 1.6, 0.06, 1.7, s * 6.4, 0.0, q.em.cz); }   // o caminho da calçada até cada porta
       for (let i = 0; i < 150; i++) { const x = (r() - 0.5) * 11, z = z1 + r() * L, t = 0.05 + 0.2 * r() * r(); p.caixa(r() < 0.5 ? M.pedra : M.papel, t, r() < 0.5 ? t : 0.004, t * 1.3, x, 0.03 + t * 0.2, z, r() * 6, r() * 0.5); }
       for (let i = 0; i < 16; i++) p.poe(M.sangue, mancha(0.3 + 0.9 * r()), (r() - 0.5) * 7, 0.022, z1 + r() * L, 0, -PI / 2);
-      for (let i = 0; i < 9; i++) p.tubo(M.queimado, 0.28, 0.28, 0.85, (i % 2 ? -1 : 1) * (6.6 + 0.3 * r()), 0.42, z1 + 4 + i * 6.4 + 2 * r(), 0, i % 3 ? 0 : PI / 2);
+      for (let i = 0; i < 9; i++) { const x = (i % 2 ? -1 : 1) * (6.6 + 0.3 * r()), z = z1 + 4 + i * 6.4 + 2 * r(); if (!P.blocos.some(b => !b.r && x > b.x1 - 0.6 && x < b.x2 + 0.6 && z > b.z1 - 0.6 && z < b.z2 + 0.6)) p.tubo(M.queimado, 0.28, 0.28, 0.85, x, 0.42, z, 0, i % 3 ? 0 : PI / 2); }
       const postes = [];
       for (const q of c.moveis) if (q.tipo === 'poste') { const s = -Math.sign(q.x); p.tubo(M.ferro, 0.03, 0.03, 1.3, q.x + s * 0.6, 4.95, q.z, 0, 0, PI / 2, 6); p.caixa(M.ferro, 0.5, 0.12, 0.24, q.x + s * 1.2, 4.93, q.z); const f = lampadaEm(g, null, 0, q.x + s * 1.2, 4.84, q.z, { cor: 0xffd49a, forca: 44, alcance: 20, halo: 2.4, raio: 0.09, ligada: false }); postes.push(f); }
       feitos.luz = () => postes.forEach(f => f.liga(true));
