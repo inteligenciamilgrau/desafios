@@ -287,6 +287,20 @@
   #menu .item b { display: block; font-weight: 600; font-size: 15.5px; }
   #menu .item .nota { display: block; color: #a9b8c2; font-size: 12.5px; line-height: 1.35; }
   #menu .item .agora { margin-left: 8px; font: 600 10px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: #ff9a56; }
+  #menu .escolha h2 { margin: 12px 0 6px; font: 600 11.5px/1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: 1.4px; text-transform: uppercase; color: #93a4af; }
+  #menu .item.escolhido { border-color: #7dffb0; background: rgba(125, 255, 176, .14); }
+  #menu .niveis { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+  #menu .niveis button { all: unset; box-sizing: border-box; height: 38px; border-radius: 10px; cursor: pointer; text-align: center; font: 700 16px/36px Bahnschrift, "Segoe UI", sans-serif;
+    background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); transition: background .12s, border-color .12s; }
+  #menu .niveis button:hover { border-color: #7dffb0; background: rgba(125, 255, 176, .1); }
+  #menu .niveis button.escolhido { color: #0b1712; border-color: #7dffb0; background: #7dffb0; }
+  #menu .escolha .nota { margin: 7px 0 0; color: #a9b8c2; font-size: 12.5px; }
+  #menu .acoes { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+  #menu .acoes button { all: unset; box-sizing: border-box; padding: 9px 18px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 15px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .14); }
+  #menu .acoes button:hover { border-color: #7dffb0; }
+  #menu .acoes .comecar { color: #0b1712; background: #7dffb0; border-color: #7dffb0; }
+  #menu .acoes .comecar:hover { background: #a5ffc8; }
+  @media (max-width: 560px) { #menu .niveis { grid-template-columns: repeat(5, 1fr); } }
   #menu .pe { margin: 10px 0 0; color: #93a4af; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   #menu .pe a { color: #7dffb0; text-decoration: none; }
   #menu .pe a:hover { text-decoration: underline; }
@@ -405,6 +419,7 @@ H Esc R C B O G I</div>
     <h1>Jogos</h1>
     <p class="dica">Clique num jogo para começar. Para uma iA jogar, peça a ela, por exemplo: "jogue o Desafio 8".</p>
     <div class="lista"></div>
+    <div class="escolha" hidden></div>
     <p class="pe"><span><b>Esc</b> fecha este menu (e abre de novo)</span><a href="replays.html" target="_blank" rel="noopener">▶ replays das partidas gravadas</a></p>
   </div>
 </div>
@@ -523,11 +538,12 @@ H Esc R C B O G I</div>
   const menu = document.getElementById('menu'), lista = menu.querySelector('.lista'), pilula = document.getElementById('abrirMenu');
   const endereco = new URLSearchParams(location.search), atual = endereco.get('desafio') || '1', etapaAtual = endereco.get('missao') || '1', assistindo = endereco.has('assistir');
   // Começa o jogo `id`: a página recarrega só com ele no endereço (o arranjo da página e o painel de depuração continuam como estavam).
-  function ir(id, etapa) {
+  function ir(id, etapa, nivel) {
     try { sessionStorage.removeItem('quadra.entrada'); sessionStorage.removeItem('vila.entrada'); } catch (e) { }
     const p = new URLSearchParams();
     p.set('desafio', id);
     if (etapa) p.set('missao', etapa);
+    if (nivel) p.set('nivel', nivel);
     for (const k of ['painel', 'depurar']) if (endereco.has(k)) p.set(k, endereco.get(k));
     if ('?' + p.toString() === location.search) location.reload(); else location.search = p.toString();
   }
@@ -542,11 +558,46 @@ H Esc R C B O G I</div>
     linha.className = 'nota'; linha.textContent = nota;
     corpo.append(titulo, linha);
     item.append(marca, corpo);
-    item.addEventListener('click', () => ir(id, etapa));
+    item.addEventListener('click', () => { if (id === '9') escolher(); else ir(id, etapa); });
     lista.appendChild(item);
   }
+  // O clique no Desafio 9 não o começa: troca a lista pela escolha da missão e do nível. (A iA diz os dois no comecar, pelo MCP: para ela
+  // nada disto aparece.) Com o Desafio 9 aberto, já vêm marcados a missão e o nível dele.
+  const MISSOES_DO_9 = [
+    ['1', 'O gerador', 'Atravessar o campo e religar a luz do abrigo'],
+    ['2', 'O remédio', 'Buscar a caixa de remédios no posto médico e voltar'],
+    ['3', 'A limpeza', 'Derrubar todos os zumbis do campo'],
+    ['4', 'A cidade', 'Cumprir a lista de tarefas, voltar e fechar a porta do abrigo'],
+  ];
+  const escolha = menu.querySelector('.escolha'), tituloDoMenu = menu.querySelector('h1'), dicaDoMenu = menu.querySelector('.dica'), DICA = dicaDoMenu.textContent, daEscolha = { missao: '1', nivel: '1' };
+  const novo = (tipo, classe, texto) => { const e = document.createElement(tipo); if (tipo === 'button') e.type = 'button'; if (classe) e.className = classe; if (texto) e.textContent = texto; return e; };
+  const opcoes = [];
+  function marcar(qual, valor) {
+    daEscolha[qual] = valor;
+    for (const o of opcoes) if (o.qual === qual) { o.botao.classList.toggle('escolhido', o.valor === valor); o.botao.setAttribute('aria-pressed', String(o.valor === valor)); }
+  }
+  const opcao = (qual, valor, botao) => { opcoes.push({ qual, valor, botao }); botao.addEventListener('click', () => marcar(qual, valor)); return botao; };
+  {
+    const missoes = novo('div', 'lista'), niveis = novo('div', 'niveis'), acoes = novo('div', 'acoes'), voltar = novo('button', '', '‹ Voltar'), comecar = novo('button', 'comecar', 'Começar');
+    for (const [m, nome, nota] of MISSOES_DO_9) { const b = novo('button', 'item'), corpo = novo('span'); corpo.append(novo('b', '', nome), novo('span', 'nota', nota)); b.append(novo('span', 'etiqueta', m), corpo); missoes.append(opcao('missao', m, b)); }
+    for (let n = 1; n <= 10; n++) niveis.append(opcao('nivel', String(n), novo('button', '', String(n))));
+    voltar.addEventListener('click', () => voltarALista());
+    comecar.addEventListener('click', () => ir('9', daEscolha.missao, daEscolha.nivel));
+    acoes.append(voltar, comecar);
+    escolha.append(novo('h2', '', 'Missão'), missoes, novo('h2', '', 'Nível'), niveis, novo('p', 'nota', 'A cada nível há mais zumbis, mais rápidos, e eles percebem você de mais longe.'), acoes);
+  }
+  function escolher() {
+    const c = atual === '9' && window.jogo && window.jogo.campanha;
+    marcar('missao', c ? String(c.m) : '1'); marcar('nivel', c ? String(c.nivel) : '1');
+    tituloDoMenu.textContent = 'Desafio 9'; dicaDoMenu.textContent = 'Apocalipse zumbi: escolha a missão e o nível.';
+    lista.style.display = 'none'; escolha.hidden = false;
+  }
+  function voltarALista() {
+    tituloDoMenu.textContent = 'Jogos'; dicaDoMenu.textContent = DICA;
+    lista.style.display = ''; escolha.hidden = true;
+  }
   const aberto = () => !menu.hidden;
-  const abrir = () => { menu.hidden = false; };
+  const abrir = () => { voltarALista(); menu.hidden = false; };
   const fechar = () => { menu.hidden = true; };
   menu.addEventListener('click', e => { if (e.target === menu) fechar(); });   // um clique fora do quadro fecha
   pilula.addEventListener('click', () => { pilula.blur(); abrir(); });

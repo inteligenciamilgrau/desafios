@@ -213,7 +213,7 @@
       // abrigo ao gerador, buscar uma caixa de remédios e voltar, derrubar todos os zumbis), cada uma com dez níveis
       // de dificuldade (ver "as missões"). A arma, as balas e o giro com tempo são os do desafio 8.
       mensagem: 'Cumpra a missão. Nenhum zumbi pode encostar em você.',
-      inicio: { z: 0, rumo: 0 },                // na frente do abrigo, de costas para ele, olhando para o campo
+      inicio: { z: 0, rumo: 0 },                // a frente do abrigo, de costas para ele, olhando para o campo (é onde se começava; agora é lá dentro: ver DENTRO_DO_ABRIGO)
       bracoCaido: false,
       espelhoDisfarcado: false,
       salas: 1,
@@ -7499,7 +7499,7 @@
   // portas que abrem e fecham com o ESPACO e andar de cima; e o que barra o caminho barra também o tiro. As plantas e as contas
   // disso moram em cidade-zumbi.js: campanha.planta e campanha.mundo. Uma gravação de antes é assistida como era: o abrigo maciço,
   // encostado na cerca, e o tiro que atravessava tudo (campanha.mundo é null: ver tiqueDaCampanha).
-  let campoAntigo = false, casasComNome = false;   // (casasComNome: as gravações da versão 21, sem as coisas do lado de fora das casas e sem tiro nem vista pelo vão da escada)
+  let campoAntigo = false, casasComNome = false, comecaFora = false;   // (casasComNome: as gravações da versão 21, sem as coisas do lado de fora das casas e sem tiro nem vista pelo vão da escada)
   const ZUMBI_LARGO = 0.33, SUMIU = 240;        // o corpo de um zumbi, junto das paredes (m); e por quantos tiques (12 s) ele ainda procura o robô que não vê mais
   // (N: os números do nível; acaso: a sorte do campo; k: quantos tiques já foram; andar: a caminhada em curso, ou null; A: a frente do abrigo; B: a frente do gerador ou do posto; alvo: 'A', 'B' ou null — a qual dos dois é preciso chegar agora)
   const campanha = REGRAS.missoes ? { m: 1, nivel: 1, N: null, acaso: null, grupo: null, obstaculos: [], zumbis: [], k: 0, andar: null, A: { x: 0, z: 0 }, B: { x: 0, z: -CAMPANHA.longe }, alvo: null, caixa: null, comCaixa: false, passos: 0, recorde: null, marcos: {}, lim: { x: CAMPANHA.x, z1: CAMPANHA.z1, z2: CAMPANHA.z2 }, planta: null, mundo: null, obra: null, tarefas: [], cerca: null } : null;
@@ -7567,7 +7567,7 @@
   // O sinal do lugar aonde é preciso chegar: um aro verde no chão e um facho de luz verde, que começa acima da cabeça do robô
   // (de dentro dele não se vê nada). Há um na frente do abrigo e outro na frente do gerador ou do posto médico; só aparece o
   // do lugar aonde é preciso chegar agora (ver acenderMarcos). Os lugares não têm letra nem número: cada um é o que é.
-  // (Por dentro, campanha.A é a frente do abrigo, onde o robô começa, e campanha.B, a frente do gerador ou do posto.)
+  // (Por dentro, campanha.A é a frente do abrigo, e campanha.B, a frente do gerador ou do posto.)
   function criarMarco(x, z) {
     if (realista) return realista.marco(campanha.grupo, x, z);
     const g = new T.Group();
@@ -7591,7 +7591,7 @@
   }) });
   // O abrigo dos sobreviventes, atrás de onde o robô começa: uma casamata de concreto, com a porta virada para o campo, sacos de areia
   // e uma antena. Com luz, as frestas e a lâmpada da porta ficam acesas; sem luz (a missão do gerador, até ele voltar), não.
-  const Z_DO_ABRIGO = 4.1;
+  const Z_DO_ABRIGO = 4.1, DENTRO_DO_ABRIGO = 4.35;   // (o maciço; e onde o robô começa, dentro do de agora: a porta fica em z = 2,85)
   function criarAbrigo(pai) {                    // (o maciço, das gravações de antes da versão 21: o de agora é de cidade-zumbi.js)
     if (realista) return realista.abrigo(pai, Z_DO_ABRIGO);
     const g = new T.Group(), ferro = mat(0x2f353c, { roughness: 0.6, metalness: 0.4 }), saco = mat(0x8a7a55, { roughness: 1 }), bolsa = caixaSuave(0.7, 0.26, 0.38, 0.1);
@@ -7679,7 +7679,9 @@
       c.mundo = window.cidadeZumbi.mundo(P);
     }
     Object.assign(z, { mortos: 0, tiros: 0, comeco: null, fim: null, novidades: [], tiro: null, mapa: null, balas: ZUMBI.pente, pronta: null, giro: null });
-    Object.assign(estado, { x: REGRAS.inicio.x || 0, z: REGRAS.inicio.z, rumo: REGRAS.inicio.rumo, piso: 0, ganhou: false, perdeu: false });
+    // o robô começa dentro do abrigo, a um passo da porta, que está fechada (nas gravações de antes da versão 23, na frente dele, do lado de fora)
+    Object.assign(estado, { x: REGRAS.inicio.x || 0, z: comecaFora || campoAntigo ? REGRAS.inicio.z : DENTRO_DO_ABRIGO, rumo: REGRAS.inicio.rumo, piso: 0, ganhou: false, perdeu: false });
+    Object.assign(visual, { x: estado.x, z: estado.z, yaw: estado.rumo * GIRO });
     fimDosZumbis.malha.visible = false;
     c.B = { x: Math.round((c.acaso() * 2 - 1) * 9), z: -CAMPANHA.longe };   // (o gerador, ou o posto, não fica sempre bem em frente do abrigo)
     // os obstáculos: longe do abrigo e do lugar da missão, e com espaço para passar entre um e outro
@@ -8443,7 +8445,7 @@
   const quemJoga = { quem: 0, nome: '', modelo: '' }, contagem = { botoes: 0, imagens: 0, vitoria: null };   // (vitoria: as contas na hora em que o jogo foi vencido, para o pódio da lista de replays)
   // A versão das regras que mudam o que um botão faz, para a gravação antiga continuar igual
   // quando é assistida. 2: entre alvos do mesmo tipo, vale o mais central na imagem (ver ordemAntiga).
-  const VERSAO_DAS_REGRAS = 22;                 // (22: na missão 4 do desafio 9, há coisas do lado de fora das casas, e o tiro e a vista passam pelo vão da escada: ver casasComNome; 21: nas missões (desafio 9), entra-se no abrigo, a porta abre e fecha com o ESPACO, dá para passar por trás dele e o que barra o caminho barra o tiro e a vista: ver campoAntigo; 20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
+  const VERSAO_DAS_REGRAS = 23;                 // (23: nas missões (desafio 9), o robô começa dentro do abrigo, com a porta fechada: ver comecaFora; 22: na missão 4 do desafio 9, há coisas do lado de fora das casas, e o tiro e a vista passam pelo vão da escada: ver casasComNome; 21: nas missões (desafio 9), entra-se no abrigo, a porta abre e fecha com o ESPACO, dá para passar por trás dele e o que barra o caminho barra o tiro e a vista: ver campoAntigo; 20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
   const gravando = !ASSISTINDO && GRAVACAO
     ? GRAVACAO.gravar(COLETIVO ? 'V' : DESAFIO, () => ({ versao: VERSAO_DAS_REGRAS, nome: COLETIVO ? 'coletivo' : quemJoga.nome, modelo: COLETIVO ? `${participantes.size} robôs, ${entregas} pedidos` : quemJoga.modelo, botoes: contagem.botoes, imagens: contagem.imagens, ganhou: estado.ganhou, alertas: contagem.alertas || undefined,   // (alertas: quantas vezes alguém pediu um arquivo do jogo sem ser a página, durante a partida: ver anotarAlerta)
       vitoria: contagem.vitoria || undefined, perdeu: estado.perdeu || undefined, assar: REGRAS.vila ? [ASSAR.pronto, ASSAR.queima] : undefined, nivel: quebra ? quebra.n - 2 : undefined, sorte: COLETIVO ? sorte : quebra ? quebra.sorte : zumbi ? zumbi.sorte : undefined, pressa: zumbi && zumbi.pressa !== 1 ? zumbi.pressa : undefined,   // (sorte: o sorteio do começo, no coletivo: ver sortear; no quebra-cabeça, a partida: ver embaralharQuebra)
@@ -9463,6 +9465,7 @@
         const g = gravada.resumo.missao && typeof gravada.resumo.missao === 'object' ? gravada.resumo.missao : {};
         campoAntigo = !(Number(gravada.resumo.versao) >= 21);                                                          // ...o abrigo, que era maciço e ficava encostado na cerca, e o tiro, que atravessava tudo...
         casasComNome = !(Number(gravada.resumo.versao) >= 22);                                                         // ...as casas da cidade, sem nada do lado de fora, e a escada, por onde não se atirava...
+        comecaFora = !(Number(gravada.resumo.versao) >= 23);                                                           // ...e o começo, que era do lado de fora do abrigo...
         prepararCampanha(g.m, g.nivel);
         limiteDaConta = () => fita.i < fita.eventos.length ? Number(fita.eventos[fita.i].t) || 0 : campanha.andar ? Infinity : horaDoTique(campanha.k);   // (depois do último acontecimento — a partida que ficou sem terminar — o robô acaba a caminhada em que estava, e a conta para ali)
       }

@@ -415,6 +415,7 @@ Dê duplo clique em `index.html`. As teclas são as mesmas que a iA tem, mais al
 - `I` congela a tela até a próxima imagem ser pedida (para sentir como a iA enxerga; só nos Desafios 1 a 9);
 - `B` troca o arranjo da página, entre a tela cheia e o menu ao lado (veja [Tela cheia ou menu ao lado](#tela-cheia-ou-menu-ao-lado); só nos Desafios 1 a 9 e na vila coletiva);
 - `N` troca a hora do dia e `P` liga ou desliga a chuva (só na cidade dos Desafios 4 a 6);
+- no menu dos jogos (`Esc`), um clique em "Desafio 9" abre a escolha da missão e do nível;
 - `,` e `.` recomeçam na missão anterior e na seguinte, e `-` e `+` recomeçam um nível abaixo e um acima (só no Desafio 9);
 - `,` e `.`, no Desafio 10, recomeçam na etapa anterior e na seguinte (é o mesmo desafio: as teclas não saem dele);
 - `G` abre a aba de replays (só com o servidor ligado: aberta direto do arquivo, a página não grava).
@@ -762,7 +763,7 @@ No replay o tempo é o de verdade — os zumbis andam entre um botão e o outro,
 
 ### Desafio 9: as missões
 
-**A história.** É o apocalipse zumbi, e o robô é de um abrigo de sobreviventes. O abrigo fica numa ponta de um campo cercado, tomado por zumbis, e o robô começa na frente dele, de costas para a casamata de concreto (com a placa "ABRIGO", os sacos de areia e a antena). Cada missão é um problema do abrigo, que se resolve indo a um lugar na outra ponta do campo, a 44 metros (não bem em frente: um pouco para um lado). Os lugares são chamados pelo que são — o abrigo, o gerador, o posto médico —, sem letra nem número.
+**A história.** É o apocalipse zumbi, e o robô é de um abrigo de sobreviventes. O abrigo fica numa ponta de um campo cercado, tomado por zumbis, numa casamata de concreto (com a placa "ABRIGO", os sacos de areia e a antena). O robô começa sempre dentro dele, de frente para a porta, que está fechada: o `ESPACO` a abre. Cada missão é um problema do abrigo, que se resolve indo a um lugar na outra ponta do campo, a 44 metros (não bem em frente: um pouco para um lado). Os lugares são chamados pelo que são — o abrigo, o gerador, o posto médico —, sem letra nem número.
 
 | Missão | O problema | O que fazer |
 |---|---|---|
