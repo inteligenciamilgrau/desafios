@@ -448,7 +448,7 @@ No Desafio M, cada jogador entra ao apertar a sua primeira tecla, e a partida s�
 
 ## Segurança
 
-- O servidor só atende neste computador (`localhost` e `127.0.0.1`). Não fica visível na rede.
+- O servidor só atende quem está neste computador (`localhost` e `127.0.0.1`). O Windows abre a porta também no endereço de rede, mas o servidor recusa (erro 403) todo pedido que chega por ali.
 - **O MCP não tem senha.** Qualquer programa deste computador pode se conectar e apertar botões. Isso é aceitável para um jogo local, mas não exponha a porta para a rede.
 - **A página do jogo tem uma chave no endereço** (32 letras ao acaso, guardadas em `%LOCALAPPDATA%\espelho-jogo\chave.txt`, fora da pasta do projeto). Sem ela não se chega à página, aos arquivos do jogo nem à ponte: quem só conhece o endereço do MCP não lê o código nem consegue se passar pela página. Para trocar a chave, apague esse arquivo e ligue o servidor de novo.
 - **E a chave sozinha não basta:** veja [A credencial da página](#a-credencial-da-página), logo abaixo.

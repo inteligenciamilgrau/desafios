@@ -724,6 +724,10 @@ function Tratar($ctx) {
   $req = $ctx.Request
   $caminho = $req.Url.AbsolutePath
 
+  # So atende a quem esta neste computador. (O Windows abre a porta em todos os enderecos de rede, mesmo com o servidor
+  # pedindo so localhost: quem chega pela rede e recusado aqui, diga o Host o que disser.)
+  if (-not $req.RemoteEndPoint -or -not [Net.IPAddress]::IsLoopback($req.RemoteEndPoint.Address)) { [void](Enviar $ctx 403 $null $null); return }
+
   # So atende a quem chamou este computador pelo nome certo. Um site de fora pode apontar o
   # proprio endereco para 127.0.0.1 (DNS rebinding) e fazer o navegador da vitima bater aqui;
   # nesse caso o pedido chega com o nome do site no Host, e e recusado.
