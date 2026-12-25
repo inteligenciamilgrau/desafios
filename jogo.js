@@ -5126,6 +5126,7 @@
     return { d: k / 100, barra: movel ? `bloqueado: ${movel.nome} no caminho` : portasDaVila.some(p => !p.aberta && noVaoDe(p, x, z)) ? 'bloqueado: porta fechada' : 'bloqueado: parede' };
   }
 
+  const ehMeioGiro = texto => /^\s*meio\s*$/i.test(String(texto == null ? '' : texto));
   function virar(lado, texto) {
     if (lado !== 'esquerda' && lado !== 'direita') return resposta(`virar ${lado}`, false, 'lado inválido');
     if (espaco) return espaco.virar(lado, texto);
@@ -5133,7 +5134,7 @@
     if (zumbi && zumbi.fim !== null) return resposta(`virar ${lado}`, false, 'o jogo acabou');
     if (campanha && campanha.andar) { notar({ tipo: 'roboOcupado' }); return resposta(`virar ${lado}`, false, 'o robô ainda está andando'); }   // (nas missões: no meio de uma caminhada ele não vira)
     // Nas missões (desafio 9), "meio" no texto vira meio giro: 22,5 graus, em metade do tempo. O giro inteiro é de 45°.
-    const passo = campanha && /^\s*meio\s*$/i.test(String(texto == null ? '' : texto)) ? 0.5 : 1, sinal = lado === 'esquerda' ? passo : -passo;
+    const passo = campanha && ehMeioGiro(texto) ? 0.5 : 1, sinal = lado === 'esquerda' ? passo : -passo;
     if (zumbi && ZUMBI.giro > 0) {              // nos zumbis, virar leva tempo: enquanto um giro não termina, outro não começa (ver "os zumbis")
       const t = hora();
       if (virandoAte(t) !== null) { zumbi.novidades.push({ tipo: 'giroOcupado' }); return resposta(`virar ${lado}`, false, 'o robô ainda está virando'); }
@@ -8445,7 +8446,7 @@
   const quemJoga = { quem: 0, nome: '', modelo: '' }, contagem = { botoes: 0, imagens: 0, vitoria: null };   // (vitoria: as contas na hora em que o jogo foi vencido, para o pódio da lista de replays)
   // A versão das regras que mudam o que um botão faz, para a gravação antiga continuar igual
   // quando é assistida. 2: entre alvos do mesmo tipo, vale o mais central na imagem (ver ordemAntiga).
-  const VERSAO_DAS_REGRAS = 23;                 // (23: nas missões (desafio 9), o robô começa dentro do abrigo, com a porta fechada: ver comecaFora; 22: na missão 4 do desafio 9, há coisas do lado de fora das casas, e o tiro e a vista passam pelo vão da escada: ver casasComNome; 21: nas missões (desafio 9), entra-se no abrigo, a porta abre e fecha com o ESPACO, dá para passar por trás dele e o que barra o caminho barra o tiro e a vista: ver campoAntigo; 20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
+  const VERSAO_DAS_REGRAS = 24;                 // (24: nas missões (desafio 9), o meio giro vai para a gravação; antes ela não dizia se o giro era meio ou inteiro: ver acharMeiosGiros; 23: nas missões (desafio 9), o robô começa dentro do abrigo, com a porta fechada: ver comecaFora; 22: na missão 4 do desafio 9, há coisas do lado de fora das casas, e o tiro e a vista passam pelo vão da escada: ver casasComNome; 21: nas missões (desafio 9), entra-se no abrigo, a porta abre e fecha com o ESPACO, dá para passar por trás dele e o que barra o caminho barra o tiro e a vista: ver campoAntigo; 20: nas lojas da vila há uma pessoa no caixa, e só se sai com as coisas da loja pagas, com o dinheiro que se pede ao morador: ver semCaixas; 19: nas missões (desafio 9), A ou D com "meio" no texto viram meio giro, de 22,5 graus, em metade do tempo: as gravações de antes não usam isso; 18: nas salas dos desafios 1 a 3, Q e E dão passo de lado, sem virar, como no desafio 4: ver semPassoDeLadoNasSalas; 17: nas salas dos desafios 1 a 3, o chão só é alvo quando há lugar para soltar o que está na mão: ver chaoSempreAlvo; 16: nas salas dos desafios 1 a 3, o S recua sem virar, como na cidade: ver meiaVoltaNasSalas; 3: as portas que o jogador abre também fecham: ver portasNaoFecham; 4: o violeiro e o cachorro barram um canto da praça; 5: dá para entrar no carro; 6: na cidade, o S recua sem virar; 7: no coletivo, cada robô pede a sua missão na central; 8: o carro anda sozinho; 9: ele para para os robôs e pode ser chamado, e as casas 1 e 3 do coletivo revezam dois pedidos; 10: o que está num móvel aberto só é alvo se o robô o vê: ver aVista; 11: a poltrona da casa amarela foi para longe da cama, e o robô do desafio 4 começa na frente dela: ver POLTRONA_DO_QUARTO; 12: os móveis barram o robô com os cantos arredondados (ver noMovel) e, na cidade, o passo que não cabe inteiro vai até encostar (ver ateOnde); 13: no quebra-cabeça o robô não anda nem vira (ver quebraAnda); 14: os zumbis andam mais depressa, a arma tem um pente de balas, que é preciso recarregar, e a imagem tem o mapa dos zumbis e as balas (ver ZUMBI_ANTES, recarregar e desenharRadar); 15: nos zumbis, virar leva tempo (ver ZUMBI.giro))
   const gravando = !ASSISTINDO && GRAVACAO
     ? GRAVACAO.gravar(COLETIVO ? 'V' : DESAFIO, () => ({ versao: VERSAO_DAS_REGRAS, nome: COLETIVO ? 'coletivo' : quemJoga.nome, modelo: COLETIVO ? `${participantes.size} robôs, ${entregas} pedidos` : quemJoga.modelo, botoes: contagem.botoes, imagens: contagem.imagens, ganhou: estado.ganhou, alertas: contagem.alertas || undefined,   // (alertas: quantas vezes alguém pediu um arquivo do jogo sem ser a página, durante a partida: ver anotarAlerta)
       vitoria: contagem.vitoria || undefined, perdeu: estado.perdeu || undefined, assar: REGRAS.vila ? [ASSAR.pronto, ASSAR.queima] : undefined, nivel: quebra ? quebra.n - 2 : undefined, sorte: COLETIVO ? sorte : quebra ? quebra.sorte : zumbi ? zumbi.sorte : undefined, pressa: zumbi && zumbi.pressa !== 1 ? zumbi.pressa : undefined,   // (sorte: o sorteio do começo, no coletivo: ver sortear; no quebra-cabeça, a partida: ver embaralharQuebra)
@@ -8640,7 +8641,7 @@
       mostrarIntencao(botao, quer);
       if (botao === 'F') contagem.imagens++; else contagem.botoes++;
       if (estado.ganhou && !contagem.vitoria) contagem.vitoria = { botoes: contagem.botoes, imagens: contagem.imagens, tempo: t };   // (quantos botões e quanto tempo até vencer: o que a iA apertar depois não entra no pódio)
-      const numero = botao === 'TAB' ? semControle(texto, 2) : espaco ? espaco.textoDoBotao(botao, texto) : campanha && ['W', 'S', 'Q', 'E'].includes(botao) && passosPedidos(texto) > 1 ? String(passosPedidos(texto)) : '';   // o TAB com número (ver escolher); nas missões, quantos passos (ver andarNaCampanha)
+      const numero = botao === 'TAB' ? semControle(texto, 2) : campanha && (botao === 'A' || botao === 'D') ? (ehMeioGiro(texto) ? 'meio' : '') : espaco ? espaco.textoDoBotao(botao, texto) : campanha && ['W', 'S', 'Q', 'E'].includes(botao) && passosPedidos(texto) > 1 ? String(passosPedidos(texto)) : '';   // o TAB com número (ver escolher); nas missões, quantos passos (ver andarNaCampanha) e se o giro é meio (ver virar)
       if (gravando) gravando.anotar('botao', Object.assign({ t, b: botao }, botao === 'T' ? { x: REGRAS.vila ? semControle(texto, FALA.letras) : estado.texto } : numero ? { x: numero } : null, quer ? { q: quer } : null), true);
     }
     if (tropeco) throw tropeco;
@@ -9446,6 +9447,16 @@
       desenharQuer();
     }).catch(() => { });
   }
+  // Nas gravações das versões 19 a 23 falta dizer quais giros eram meios. O botão seguinte só é apertado quando o giro acaba, e o
+  // giro inteiro leva meio segundo: o giro que acabou antes disso só pode ter sido um meio giro. (O que demorou mais fica como
+  // inteiro: pode ter sido um meio giro seguido de uma espera, e isso a gravação não conta.)
+  function acharMeiosGiros(eventos) {
+    eventos.forEach((ev, i) => {
+      if (ev.e !== 'botao' || (ev.b !== 'A' && ev.b !== 'D') || ev.x !== undefined) return;
+      const depois = eventos.slice(i + 1, i + 6).find(o => o.e === 'botao');
+      if (depois && Number(depois.t) - Number(ev.t) < prazoDoZumbi(ZUMBI.giro)) ev.x = 'meio';
+    });
+  }
   // Assistindo a uma gravação: os botões gravados são apertados de novo, na ordem, sem as
   // esperas de quem jogava — só com o tempo de ler a intenção de cada um. Para voltar a um
   // ponto anterior a página recarrega já nele (o jogo não sabe desfazer um botão): a página de
@@ -9466,6 +9477,7 @@
         campoAntigo = !(Number(gravada.resumo.versao) >= 21);                                                          // ...o abrigo, que era maciço e ficava encostado na cerca, e o tiro, que atravessava tudo...
         casasComNome = !(Number(gravada.resumo.versao) >= 22);                                                         // ...as casas da cidade, sem nada do lado de fora, e a escada, por onde não se atirava...
         comecaFora = !(Number(gravada.resumo.versao) >= 23);                                                           // ...e o começo, que era do lado de fora do abrigo...
+        if (Number(gravada.resumo.versao) >= 19 && !(Number(gravada.resumo.versao) >= 24)) acharMeiosGiros(gravada.eventos);   // ...o meio giro, que não ia para a gravação...
         prepararCampanha(g.m, g.nivel);
         limiteDaConta = () => fita.i < fita.eventos.length ? Number(fita.eventos[fita.i].t) || 0 : campanha.andar ? Infinity : horaDoTique(campanha.k);   // (depois do último acontecimento — a partida que ficou sem terminar — o robô acaba a caminhada em que estava, e a conta para ali)
       }

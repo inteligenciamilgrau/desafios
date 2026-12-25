@@ -126,7 +126,7 @@ $ESPERA_SONDAGEM = 20     # segundos que a pagina fica pendurada esperando um co
 $PASTA_PARTIDAS = if ($Gravacoes) { $Gravacoes } else { Join-Path $env:LOCALAPPDATA 'espelho-jogo\partidas' }
 $FORMA_DO_ID = '^[0-9]{8}-[0-9]{6}-[a-z0-9]{6}\z'    # o nome de uma gravacao: data, hora e seis letras ao acaso (\z e nao $: o $ aceitaria uma quebra de linha no fim)
 $LIMITE_PARTIDA = 1MB     # maior gravacao aceita
-$LIMITE_PARTIDAS = 300    # quantas gravacoes ficam guardadas: passando disso, as mais antigas saem
+$LIMITE_PARTIDAS = 300    # quantas gravacoes ficam guardadas: passando disso, as mais antigas saem -- menos as que estao no podio, que ficam para sempre (ver RecordesDe)
 
 # ---------- estado ----------
 # Uma chamada: ctx, rpcId, ferramenta, comando, argumentos, quem (o numero da iA), prazo e, depois de enviada, cmdId.
@@ -451,6 +451,75 @@ function TratarRegras($ctx) {
   [void](EnviarJson $ctx 200 ('{"texto":' + (ConvertTo-Json -InputObject (TextoDeInicio $desafio $missao $nivel) -Compress) + ',"botoes":' + (ConvertTo-Json -InputObject $botoes -Compress) + '}'))
 }
 
+# ---------- os recordes ----------
+# A primeira linha de uma gravacao (o resumo). So o comeco do arquivo e lido: um resumo e curto (ate 2000 letras), e um
+# arquivo estragado, com uma linha enorme, nao pode fazer a lista demorar.
+function LerResumo([string]$caminho) {
+  $linha = ''
+  try {
+    $leitor = New-Object IO.StreamReader($caminho, $utf8)
+    try {
+      $pedaco = New-Object char[] 2001
+      $lidos = $leitor.ReadBlock($pedaco, 0, $pedaco.Length)
+      $comeco = [string]::new($pedaco, 0, $lidos)
+      $fim = $comeco.IndexOf("`n")
+      if ($fim -ge 0) { $linha = $comeco.Substring(0, $fim).TrimEnd("`r") } elseif ($lidos -le 2000) { $linha = $comeco }
+    } finally { $leitor.Close() }
+  } catch { }
+  return $linha
+}
+function Inteiro($v) { try { return [Math]::Max(0.0, [Math]::Floor([double]$v + 0.5)) } catch { return 0.0 } }
+function Curto($v, [int]$letras) { $x = ([string]$v -replace '[\u0000-\u001f\u007f]', ' ').Trim(); if ($x.Length -gt $letras) { $x = $x.Substring(0, $letras) }; return $x }
+# As gravacoes que estao no podio: os tres primeiros de cada desafio (de cada tamanho do quebra-cabeca, de cada missao e de
+# cada etapa da Lua), contando de cada iA so a melhor partida. E a mesma conta do podio de replays.html (feito e podiosDe):
+# quem mudar uma muda a outra. No empate com o terceiro, ficam todos. Devolve uma tabela com os ids.
+$resumosVistos = @{}
+function RecordesDe($arquivos) {
+  $melhores = @{}                             # podio -> iA -> a melhor partida dela
+  foreach ($f in $arquivos) {
+    # (o resumo de uma gravacao que nao mudou nao e lido de novo; e so vale a pena entender o de quem venceu, ou o dos zumbis)
+    $chave = "$($f.LastWriteTimeUtc.Ticks)|$($f.Length)"; $visto = $script:resumosVistos[$f.BaseName]
+    if (-not $visto -or $visto.chave -ne $chave) {
+      $linha = LerResumo $f.FullName; $r = $null
+      if ($linha -match '"(ganhou|cumprida)"\s*:\s*true|"zumbis"\s*:') { try { $r = ConvertFrom-Json $linha } catch { } }
+      $visto = @{ chave = $chave; r = $r }; $script:resumosVistos[$f.BaseName] = $visto
+    }
+    $r = $visto.r
+    if (-not $r) { continue }
+    $d = [string]$r.desafio; $nome = Curto $r.nome 20
+    if (-not $nome) { continue }              # (sem nome, e do teclado: nao entra no podio)
+    $v = $r.vitoria; $movimentos = if ($v) { Inteiro $v.botoes } else { Inteiro $r.botoes }
+    if ($d -eq '9') {
+      if ($r.missao.cumprida -ne $true) { continue }
+      $d = '9.' + (Inteiro $r.missao.m); $a = -(Inteiro $r.missao.nivel); $b = Inteiro $r.missao.tempo
+    } elseif ($d -eq '10') {
+      if ($r.espaco.cumprida -ne $true) { continue }
+      $d = '10.' + (Inteiro $r.espaco.etapa); $a = $movimentos; $b = Inteiro $r.espaco.tempo
+    } elseif ($d -eq '8') {
+      if (-not ((Inteiro $r.versao) -ge 15) -or (Inteiro $r.zumbis.mortos) -lt 1) { continue }
+      $a = -(Inteiro $r.zumbis.mortos); $b = Inteiro $r.zumbis.tiros
+    } elseif ($r.ganhou -ne $true) { continue
+    } elseif ($d -eq '7') {
+      if (-not $r.quebra -or $r.quebra.desistiu -eq $true) { continue }
+      $n = Inteiro $r.nivel; if ($n -lt 1 -or $n -gt 3) { $n = 1 }
+      $d = "7.$n"; $a = -[Math]::Min(100.0, (Inteiro $r.quebra.pontos)); $b = Inteiro $r.quebra.tempo
+    } elseif ($d -cmatch '^[1-6]\z') {
+      $a = $movimentos; $b = if ($v) { Inteiro $v.tempo } else { Inteiro $r.duracao }
+    } else { continue }                       # (a vila e o Galinha Pong nao tem podio)
+    $quem = ($nome + '|' + (Curto $r.modelo 24)).ToLowerInvariant()
+    if (-not $melhores.ContainsKey($d)) { $melhores[$d] = @{} }
+    $atual = $melhores[$d][$quem]
+    if (-not $atual -or $a -lt $atual.a -or ($a -eq $atual.a -and $b -lt $atual.b)) { $melhores[$d][$quem] = [pscustomobject]@{ id = $f.BaseName; a = $a; b = $b } }
+  }
+  $ficam = @{}
+  foreach ($d in $melhores.Keys) {
+    $ordem = @($melhores[$d].Values | Sort-Object a, b)
+    $ultimo = $ordem[[Math]::Min(3, $ordem.Count) - 1]
+    foreach ($p in $ordem) { if ($p.a -lt $ultimo.a -or ($p.a -eq $ultimo.a -and $p.b -le $ultimo.b)) { $ficam[$p.id] = $d } }
+  }
+  return $ficam
+}
+
 # ---------- gravacoes das partidas ----------
 # A pagina do jogo grava cada partida e manda a gravacao inteira de novo a cada novidade. Aqui
 # ela so e guardada num arquivo e devolvida a quem pede para assistir (a aba de replays).
@@ -472,21 +541,9 @@ function TratarPartidas($ctx) {
     }
     $itens = @()
     if (Test-Path -LiteralPath $PASTA_PARTIDAS) {
-      foreach ($f in (Get-ChildItem -LiteralPath $PASTA_PARTIDAS -Filter '*.txt' | Sort-Object Name -Descending | Select-Object -First $LIMITE_PARTIDAS)) {
+      foreach ($f in (Get-ChildItem -LiteralPath $PASTA_PARTIDAS -Filter '*.txt' | Sort-Object Name -Descending)) {   # (todas: as 300 mais novas e os recordes mais antigos)
         if ($f.BaseName -cnotmatch $FORMA_DO_ID) { continue }
-        # So o comeco do arquivo e lido: um resumo e curto (ate 2000 letras), e um arquivo
-        # estragado, com uma linha enorme, nao pode fazer a lista demorar.
-        $linha = ''
-        try {
-          $leitor = New-Object IO.StreamReader($f.FullName, $utf8)
-          try {
-            $pedaco = New-Object char[] 2001
-            $lidos = $leitor.ReadBlock($pedaco, 0, $pedaco.Length)
-            $comeco = [string]::new($pedaco, 0, $lidos)
-            $fim = $comeco.IndexOf("`n")
-            if ($fim -ge 0) { $linha = $comeco.Substring(0, $fim).TrimEnd("`r") } elseif ($lidos -le 2000) { $linha = $comeco }
-          } finally { $leitor.Close() }
-        } catch { }
+        $linha = LerResumo $f.FullName
         $itens += '{"id":"' + $f.BaseName + '","resumo":' + (ConvertTo-Json -InputObject $linha -Compress) + '}'
       }
     }
@@ -505,10 +562,17 @@ function TratarPartidas($ctx) {
   $nova = -not (Test-Path -LiteralPath $arquivo)
   if ($nova) { [void](New-Item -ItemType Directory -Force $PASTA_PARTIDAS) }
   [IO.File]::WriteAllBytes($arquivo, $corpo)
-  if ($nova) {                                # uma gravacao nova: as mais antigas que passam do limite saem
+  if ($nova) {                                # uma gravacao nova: as mais antigas que passam do limite saem, menos os recordes
     Registrar "gravando a partida $id"
-    $velhas = @(Get-ChildItem -LiteralPath $PASTA_PARTIDAS -Filter '*.txt' | Sort-Object Name -Descending | Select-Object -Skip $LIMITE_PARTIDAS)
-    foreach ($v in $velhas) { try { Remove-Item -LiteralPath $v.FullName -Force } catch { } }
+    try {
+      $todas = @(Get-ChildItem -LiteralPath $PASTA_PARTIDAS -Filter '*.txt' | Sort-Object Name -Descending)
+      if ($todas.Count -gt $LIMITE_PARTIDAS) {
+        $recordes = RecordesDe $todas         # (se esta conta falhar, nada e apagado)
+        foreach ($v in ($todas | Select-Object -Skip $LIMITE_PARTIDAS)) {
+          if (-not $recordes.ContainsKey($v.BaseName)) { try { Remove-Item -LiteralPath $v.FullName -Force } catch { } }
+        }
+      }
+    } catch { Registrar "nao consegui conferir os recordes: nenhuma gravacao antiga foi apagada" }
   }
   [void](Enviar $ctx 204 $null $null)
 }
